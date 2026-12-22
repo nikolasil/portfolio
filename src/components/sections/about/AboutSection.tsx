@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useSyncExternalStore } from 'react';
 import {
   Box,
   Typography,
@@ -31,13 +31,88 @@ import CloudQueueIcon from '@mui/icons-material/CloudQueue';
 import IntegrationInstructionsIcon from '@mui/icons-material/IntegrationInstructions';
 import SettingsSuggestIcon from '@mui/icons-material/SettingsSuggest';
 import TerminalIcon from '@mui/icons-material/Terminal';
-import projectsData from '../portfolio/PortfolioSection';
+import { projectsData } from '@/data/projects';
+
+// Fixed: the listed work runs 02/2022 to 11/2025
+const YEARS_OF_EXPERIENCE = '4+';
+const BIRTH_DATE = '2000-11-28';
+
+const GITHUB_USERNAME = 'nikolasil';
+const CACHE_KEY = 'github_stats_cache';
+const CACHE_DURATION = 1000 * 60 * 60; // 1 hour in milliseconds
+const FALLBACK_STATS = { commitCount: '1k+', repoCount: '20+' };
+
+const fetchGithubStats = async (signal: AbortSignal) => {
+  // 1. Check LocalStorage first
+  try {
+    const cached = localStorage.getItem(CACHE_KEY);
+    if (cached) {
+      const { timestamp, commitCount, repoCount } = JSON.parse(cached);
+      if (Date.now() - timestamp < CACHE_DURATION) {
+        return { commitCount, repoCount };
+      }
+    }
+  } catch (e) {
+    // Unreadable cache: ignore and fetch
+    console.error('Cache parsing error', e);
+  }
+
+  // 2. Fetch if no cache or expired
+  const [commitRes, userRes] = await Promise.all([
+    fetch(`https://api.github.com/search/commits?q=author:${GITHUB_USERNAME}`, {
+      headers: { Accept: 'application/vnd.github.cloak-preview' },
+      signal,
+    }),
+    fetch(`https://api.github.com/users/${GITHUB_USERNAME}`, { signal }),
+  ]);
+
+  const stats = { ...FALLBACK_STATS };
+
+  const count: number | undefined = commitRes.ok
+    ? (await commitRes.json()).total_count
+    : undefined;
+  if (count) {
+    stats.commitCount =
+      count >= 1000 ? `${(count / 1000).toFixed(1)}k+` : `${count}+`;
+  }
+
+  const repos: number | undefined = userRes.ok
+    ? (await userRes.json()).public_repos
+    : undefined;
+  if (repos) stats.repoCount = `${repos}+`;
+
+  // 3. Cache only when both requests gave real values
+  if (count && repos) {
+    localStorage.setItem(
+      CACHE_KEY,
+      JSON.stringify({ timestamp: Date.now(), ...stats }),
+    );
+  }
+  return stats;
+};
+
+const calculateAge = (birthDate: string): number => {
+  const today = new Date();
+  const birth = new Date(birthDate);
+  let age = today.getFullYear() - birth.getFullYear();
+  const monthDiff = today.getMonth() - birth.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
+    age--;
+  }
+  return age;
+};
+
+const subscribeNever = () => () => {};
 
 const AboutSection = () => {
   const theme = useTheme();
   const [loading, setLoading] = useState(true);
-  const [commitCount, setCommitCount] = useState('1k+');
-  const [repoCount, setRepoCount] = useState('20+');
+  const [{ commitCount, repoCount }, setGithubStats] = useState(FALLBACK_STATS);
+  const hydrated = useSyncExternalStore(
+    subscribeNever,
+    () => true,
+    () => false,
+  );
 
   const skills = [
     {
@@ -91,107 +166,29 @@ const AboutSection = () => {
   ];
 
   useEffect(() => {
-    const fetchGithubData = async () => {
-      const username = 'nikolasil';
-      const CACHE_KEY = 'github_stats_cache';
-      const CACHE_DURATION = 1000 * 60 * 60; // 1 hour in milliseconds
+    const controller = new AbortController();
 
-      // 1. Check LocalStorage first
-      const cachedData = localStorage.getItem(CACHE_KEY);
-
-      if (cachedData) {
-        try {
-          const parsedCache = JSON.parse(cachedData);
-          const now = Date.now();
-
-          // If cache exists and is fresh (less than 1 hour old)
-          if (now - parsedCache.timestamp < CACHE_DURATION) {
-            setCommitCount(parsedCache.commitCount);
-            setRepoCount(parsedCache.repoCount);
-            setLoading(false);
-            return; // EXIT EARLY: Do not fetch
-          }
-        } catch (e) {
-          // If JSON parse fails, ignore and proceed to fetch
-          console.error('Cache parsing error', e);
-        }
-      }
-
-      // 2. Fetch if no cache or expired
-      try {
-        const [commitRes, userRes] = await Promise.all([
-          fetch(`https://api.github.com/search/commits?q=author:${username}`, {
-            headers: { Accept: 'application/vnd.github.cloak-preview' },
-          }),
-          fetch(`https://api.github.com/users/${username}`),
-        ]);
-
-        // Process Commits
-        const commitData = await commitRes.json();
-        let newCommitCount = '1k+'; // Default fallback
-        if (commitData.total_count) {
-          const count = commitData.total_count;
-          newCommitCount =
-            count >= 1000 ? `${(count / 1000).toFixed(1)}k+` : `${count}+`;
-        }
-
-        // Process Repos
-        const userData = await userRes.json();
-        let newRepoCount = '20+'; // Default fallback
-        if (userData.public_repos) {
-          newRepoCount = `${userData.public_repos}+`;
-        }
-
-        // Update State
-        setCommitCount(newCommitCount);
-        setRepoCount(newRepoCount);
-
-        // 3. Save new data to LocalStorage
-        localStorage.setItem(
-          CACHE_KEY,
-          JSON.stringify({
-            timestamp: Date.now(),
-            commitCount: newCommitCount,
-            repoCount: newRepoCount,
-          }),
-        );
-      } catch (error) {
-        console.error('Error fetching GitHub data:', error);
-      } finally {
+    fetchGithubStats(controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setGithubStats(result);
         setLoading(false);
-      }
-    };
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        console.error('Error fetching GitHub data:', error);
+        setLoading(false);
+      });
 
-    fetchGithubData();
+    return () => controller.abort();
   }, []);
 
-  const totalProjectsCount = Object.values(projectsData).flat().length;
-
   const stats = [
-    { label: 'Years Exp.', value: new Date().getFullYear() - 2022 + '+' },
-    { label: 'Commits', value: commitCount },
-    { label: 'Repos', value: repoCount },
-    {
-      label: 'Portfolio',
-      value: (totalProjectsCount > 0 ? totalProjectsCount : 20) + '+',
-    },
+    { label: 'Years Exp.', value: YEARS_OF_EXPERIENCE },
+    { label: 'Commits', value: commitCount, fromGithub: true },
+    { label: 'Repos', value: repoCount, fromGithub: true },
+    { label: 'Portfolio', value: Object.values(projectsData).flat().length },
   ];
-
-  const calculateAge = (birthDate: string): number => {
-    const today = new Date();
-    const birth = new Date(birthDate);
-    let age = today.getFullYear() - birth.getFullYear();
-    const monthDiff = today.getMonth() - birth.getMonth();
-    if (
-      monthDiff < 0 ||
-      (monthDiff === 0 && today.getDate() < birth.getDate())
-    ) {
-      age--;
-    }
-    return age;
-  };
-
-  const myAge = calculateAge('2000-11-28');
 
   return (
     <Box
@@ -211,7 +208,7 @@ const AboutSection = () => {
         sx={{ mb: 8 }}
       >
         <Person sx={{ fontSize: "2rem" }} color="primary" />
-        <Typography variant="h3" fontWeight="900" letterSpacing="-0.02em" fontSize="2rem">
+        <Typography variant="h3" component="h1" fontWeight="900" letterSpacing="-0.02em" fontSize="2rem">
           About Me
         </Typography>
       </Stack>
@@ -221,6 +218,7 @@ const AboutSection = () => {
         <Grid size={{ xs: 12, md: 7 }}>
           <Typography
             variant="h4"
+            component="p"
             fontWeight="800"
             gutterBottom
             sx={{ lineHeight: 1.2 }}
@@ -260,10 +258,15 @@ const AboutSection = () => {
             {stats.map((stat, index) => (
               <Grid size={{ xs: 6, sm: 3 }} key={index}>
                 <Box sx={{ textAlign: { xs: 'center', sm: 'left' } }}>
-                  {loading ? (
+                  {loading && stat.fromGithub ? (
                     <Skeleton width="60%" height={40} />
                   ) : (
-                    <Typography variant="h4" fontWeight="800" color="primary">
+                    <Typography
+                      variant="h4"
+                      component="p"
+                      fontWeight="800"
+                      color="primary"
+                    >
                       {stat.value}
                     </Typography>
                   )}
@@ -281,7 +284,7 @@ const AboutSection = () => {
           </Grid>
 
           {/* Principles */}
-          <Typography variant="h6" fontWeight="800" sx={{ mb: 3 }}>
+          <Typography variant="h6" component="h2" fontWeight="800" sx={{ mb: 3 }}>
             Core Engineering Principles
           </Typography>
           <Grid container spacing={3}>
@@ -290,7 +293,11 @@ const AboutSection = () => {
                 <Stack spacing={1}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     {p.icon}
-                    <Typography variant="subtitle2" fontWeight="700">
+                    <Typography
+                      variant="subtitle2"
+                      component="h3"
+                      fontWeight="700"
+                    >
                       {p.title}
                     </Typography>
                   </Box>
@@ -316,7 +323,7 @@ const AboutSection = () => {
               top: 100,
             }}
           >
-            <Typography variant="h6" fontWeight="800" gutterBottom>
+            <Typography variant="h6" component="h2" fontWeight="800" gutterBottom>
               Quick Facts
             </Typography>
             <Divider sx={{ mb: 3 }} />
@@ -325,7 +332,12 @@ const AboutSection = () => {
               <Stack direction="row" spacing={2} alignItems="center">
                 <Cake color="primary" fontSize="small" />
                 <Typography variant="body2">
-                  <strong>Age:</strong> {myAge} Years Old
+                  <strong>Age:</strong>{' '}
+                  {/* The server's age may be stale; remount after hydration */}
+                  <span key={String(hydrated)} suppressHydrationWarning>
+                    {calculateAge(BIRTH_DATE)}
+                  </span>{' '}
+                  Years Old
                 </Typography>
               </Stack>
               <Stack direction="row" spacing={2} alignItems="center">
@@ -367,7 +379,12 @@ const AboutSection = () => {
             </Button>
 
             <Box sx={{ mt: 4 }}>
-              <Typography variant="subtitle2" fontWeight="800" gutterBottom>
+              <Typography
+                variant="subtitle2"
+                component="h3"
+                fontWeight="800"
+                gutterBottom
+              >
                 Technical Toolbelt
               </Typography>
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>

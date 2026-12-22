@@ -7,7 +7,6 @@ import {
   Stack,
   Paper,
   useTheme,
-  Grow,
   Divider,
   alpha,
 } from '@mui/material';
@@ -36,13 +35,13 @@ const experienceData: ExperienceEntry[] = [
     dateRange: '06/2024 – 11/2025',
     roles: [{ title: 'Senior Software Engineer', date: '06/2024 – 11/2025' }],
     details: [
-      'Collaborate in an agile engineering team to design and build a scalable client portal, enabling users to securely access and manage their data in a distributed environment.',
+      'Collaborated in an agile engineering team to design and build a scalable client portal, enabling users to securely access and manage their data in a distributed environment.',
       'Accelerated platform evolution by integrating multiple tools and services into a unified ecosystem, applying system design principles such as modularization, API standardization and clear service boundaries.',
-      'Drive architectural discussions and feature planning, ensuring solutions follow distributed system best practices, support horizontal scalability and use effective design patterns.',
-      'Deliver end-to-end technical ownership across frontend and backend systems using Javascript and Java Spring Boot, leveraging caching layers (Redis/in-memeory caches) to reduce latency and improve system responsiveness.',
-      'Address complex tenchnical challenges through performance tuning, dependency refactoring and iterative improvements.',
-      'Deploy services using Docker to ensure consistent and portable runtime environments.',
-      'Developed robust ETL pipelines using Python and FastAPI, optimizing distributed data extraction, tranformation and loading workflows to improve throughput, data cosnistency and reliability across systems.',
+      'Drove architectural discussions and feature planning, ensuring solutions followed distributed system best practices, used effective design patterns and scaled horizontally to support an 80% traffic surge.',
+      'Delivered end-to-end technical ownership across frontend and backend systems using JavaScript and Java Spring Boot, leveraging caching layers (Redis/in-memory caches) to make API responses 45% faster and improve system responsiveness.',
+      'Addressed complex technical challenges through performance tuning, dependency refactoring and iterative improvements.',
+      'Deployed services using Docker to ensure consistent and portable runtime environments.',
+      'Developed robust ETL pipelines using Python and FastAPI, optimizing distributed data extraction, transformation and loading workflows to make processing 70% faster and improve data consistency and reliability across systems.',
     ],
   },
   {
@@ -54,10 +53,10 @@ const experienceData: ExperienceEntry[] = [
       { title: 'Junior Software Engineer', date: '02/2022 – 12/2022' },
     ],
     details: [
-      'Led the migration from a monolithic system to a distributed microservice architecture, improving scalability, reliability and maintainability significantly.',
+      'Led the migration from a monolithic system to a distributed microservice architecture, improving uptime by 40% and significantly improving scalability, reliability and maintainability.',
       'Designed and implemented system design components, including caching strategies with Redis and fault-tolerant services.',
-      'Built a distributed web-crawler service for large-scale data enrichment, integrated into an event-driven architecture using Kafka.',
-      'Optimized Spring Boot services with multithreading and custom thread pools to increase throughput and performance.',
+      'Built a distributed web-crawler service for large-scale data enrichment, integrated into an event-driven architecture using Kafka, processing 5M+ messages monthly.',
+      'Optimized Spring Boot services with multithreading and custom thread pools to increase throughput by 40% and improve performance.',
       'Developed CI/CD pipelines using Jenkins and Docker and strengthened backend quality through unit testing with Spock.',
     ],
   },
@@ -87,6 +86,7 @@ const ExperienceSection = () => {
           <WorkIcon sx={{ fontSize: '2rem' }} color="primary" />
           <Typography
             variant="h3"
+            component="h1"
             fontWeight="900"
             letterSpacing="-0.02em"
             fontSize="2rem"
@@ -110,10 +110,17 @@ const ExperienceSection = () => {
 
       <Stack spacing={4}>
         {experienceData.map((exp, idx) => (
-          <Grow in key={idx} timeout={500 + idx * 200}>
             <Paper
+              key={exp.company}
               elevation={0}
               sx={{
+                '@keyframes entryIn': {
+                  from: { opacity: 0, transform: 'scale(0.9)' },
+                  to: { opacity: 1, transform: 'none' },
+                },
+                '@media (prefers-reduced-motion: no-preference)': {
+                  animation: `entryIn ${500 + idx * 200}ms ease backwards`,
+                },
                 p: { xs: 3, md: 4 },
                 borderRadius: 4,
                 border: `1px solid ${theme.palette.divider}`,
@@ -140,7 +147,7 @@ const ExperienceSection = () => {
                 <Box>
                   <Stack direction="row" spacing={1} alignItems="center">
                     <BusinessIcon color="primary" fontSize="small" />
-                    <Typography variant="h5" fontWeight="800">
+                    <Typography variant="h5" component="h2" fontWeight="800">
                       {exp.company}
                     </Typography>
                   </Stack>
@@ -156,6 +163,7 @@ const ExperienceSection = () => {
                 </Box>
                 <Typography
                   variant="subtitle2"
+                  component="p"
                   fontWeight="bold"
                   sx={{
                     color: 'primary.main',
@@ -209,6 +217,7 @@ const ExperienceSection = () => {
 
                     <Typography
                       variant="subtitle1"
+                      component="h3"
                       fontWeight="bold"
                       lineHeight={1.2}
                     >
@@ -237,7 +246,6 @@ const ExperienceSection = () => {
                 ))}
               </Box>
             </Paper>
-          </Grow>
         ))}
       </Stack>
     </Box>

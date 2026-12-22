@@ -1,9 +1,10 @@
 node_modules
-npm-debug.log
+.next
+.git
+.github
+data
+.env*
+*.md
+*.log
 Dockerfile
 .dockerignore
-.git
-.gitignore
-*.md
-.next/cache
-general

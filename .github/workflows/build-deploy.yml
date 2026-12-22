@@ -4,103 +4,128 @@ on:
   push:
     branches: ["main"]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
 env:
   IMAGE_NAME: nikolasil/portfolio
-  CONTAINER_NAME: portfolio
-  NEXTAUTH_URL: https://iliopoulos.work
-  NEXT_PUBLIC_SITE_URL: https://iliopoulos.work
-  SHORT_SHA: ${{ github.sha }}
 
 jobs:
   build-and-push:
     name: 🏗️ Build and Push Docker Image
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: |
+          # next-env.d.ts and .next/types are gitignored, so generate them first
+          npx next typegen
+          npm run typecheck
+
+      - name: Compute short SHA
+        id: sha
+        run: echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v2
+        uses: docker/setup-buildx-action@v4
 
       - name: Log in to Docker Hub
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
       - name: Build and push Docker image
-        run: |
-          docker buildx build \
-            --platform linux/arm64/v8 \
-            --file Dockerfile \
-            --tag $IMAGE_NAME:latest \
-            --tag $IMAGE_NAME:${SHORT_SHA::7} \
-            --push .
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/arm64/v8
+          push: true
+          tags: |
+            ${{ env.IMAGE_NAME }}:latest
+            ${{ env.IMAGE_NAME }}:${{ steps.sha.outputs.short }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
   deploy:
     name: ⚙️ Deploy to EC2
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     needs: build-and-push
+    timeout-minutes: 15
 
     steps:
       - name: Deploy via SSH
-        uses: appleboy/ssh-action@v1.0.0
+        uses: appleboy/ssh-action@v1.2.5
+        env:
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          ADMIN_SECRET: ${{ secrets.ADMIN_SECRET }}
+          EC2_USERNAME: ${{ secrets.EC2_USERNAME }}
         with:
           host: 54.175.189.24
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_PRIVATE_KEY }}
+          envs: IMAGE_NAME,GITHUB_SHA,GMAIL_USER,GMAIL_APP_PASSWORD,ADMIN_SECRET,EC2_USERNAME
           script: |
-            set -eo pipefail
-
-            IMAGE_NAME=${{ env.IMAGE_NAME }}
-            CONTAINER_NAME=${{ env.CONTAINER_NAME }}
-            NEXTAUTH_URL=${{ env.NEXTAUTH_URL }}
-            NEXT_PUBLIC_SITE_URL=${{ env.NEXT_PUBLIC_SITE_URL }}
-            IMAGE_TAG=$(echo "${{ github.sha }}" | cut -c1-7)
-
-            echo "Getting previous image tag..."
-            PREV_IMAGE_TAG=$(sudo docker inspect $CONTAINER_NAME --format='{{ index .Config.Image }}' 2>/dev/null | awk -F: '{print $2}')
-            echo "Previous image tag: $PREV_IMAGE_TAG"
-
-            echo "Pulling new image: $IMAGE_TAG"
-            sudo docker pull $IMAGE_NAME:$IMAGE_TAG
-
-            echo "Stopping and removing old container..."
-            sudo docker rm -f $CONTAINER_NAME || true
-
-            echo "Starting new container..."
-            if ! sudo docker run -d \
-              --name $CONTAINER_NAME \
-              -v /home/${{ secrets.EC2_USERNAME }}/portfolio-data:/app/data \
-              -e NEXTAUTH_URL=$NEXTAUTH_URL \
-              -e NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
-              -e GMAIL_USER=${{ secrets.GMAIL_USER }} \
-              -e GMAIL_APP_PASSWORD=${{ secrets.GMAIL_APP_PASSWORD }} \
-              -e ADMIN_SECRET=${{ secrets.ADMIN_SECRET }} \
-              -p 8080:3000 \
-              $IMAGE_NAME:$IMAGE_TAG; then
-
-              echo "❌ Failed to start new container. Rolling back to previous image: $PREV_IMAGE_TAG"
-              
-              if [ -n "$PREV_IMAGE_TAG" ]; then
-                sudo docker pull $IMAGE_NAME:$PREV_IMAGE_TAG || true
-                sudo docker rm -f $CONTAINER_NAME || true
-                sudo docker run -d \
-                  --name $CONTAINER_NAME \
-                  -v /home/${{ secrets.EC2_USERNAME }}/portfolio-data:/app/data \
-                  -e NEXTAUTH_URL=$NEXTAUTH_URL \
-                  -e NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
-                  -e GMAIL_USER=${{ secrets.GMAIL_USER }} \
-                  -e GMAIL_APP_PASSWORD=${{ secrets.GMAIL_APP_PASSWORD }} \
-                  -e ADMIN_SECRET=${{ secrets.ADMIN_SECRET }} \
-                  -p 8080:3000 \
-                  $IMAGE_NAME:$PREV_IMAGE_TAG
+            set -euo pipefail
+            IMAGE="$IMAGE_NAME:${GITHUB_SHA::7}"; C=portfolio; OLD=portfolio-prev
+            exists() { sudo docker container inspect "$1" >/dev/null 2>&1; }
+            healthy() { sudo docker exec "$C" wget -q -T 3 -O /dev/null http://127.0.0.1:3000/; }
+            ENV_FILE=$(mktemp); trap 'rm -f "$ENV_FILE"' EXIT
+            printf 'GMAIL_USER=%s\nGMAIL_APP_PASSWORD=%s\nADMIN_SECRET=%s\n' "$GMAIL_USER" "$GMAIL_APP_PASSWORD" "$ADMIN_SECRET" > "$ENV_FILE"
+            sudo docker pull "$IMAGE"
+            # If an earlier run was interrupted, $OLD may be the only good container:
+            # it is replaced only by a $C that actually responds.
+            if exists "$C"; then
+              if ! exists "$OLD"; then
+                sudo docker rename "$C" "$OLD"
+              elif healthy; then
+                sudo docker rm -f "$OLD"
+                sudo docker rename "$C" "$OLD"
               else
-                echo "❌ No previous image found to roll back to."
-                exit 1
+                sudo docker rm -f "$C"
               fi
             fi
-
-            echo "🧹 Cleaning up unused Docker resources..."
-            sudo docker system prune -af
+            rollback() {
+              echo "Deploy failed, rolling back"
+              sudo docker logs --tail 50 "$C" 2>&1 || true
+              sudo docker rm -f "$C" >/dev/null 2>&1 || true
+              if exists "$OLD"; then
+                sudo docker rename "$OLD" "$C"
+                sudo docker update --restart unless-stopped "$C"
+                sudo docker start "$C"
+              fi
+              exit 1
+            }
+            if exists "$OLD"; then sudo docker stop -t 15 "$OLD" || rollback; fi
+            sudo docker run -d --name "$C" --restart unless-stopped --log-opt max-size=10m --log-opt max-file=3 \
+              -v "/home/$EC2_USERNAME/portfolio-data:/app/data" --env-file "$ENV_FILE" -p 8080:3000 "$IMAGE" || rollback
+            ok=
+            for _ in $(seq 1 30); do
+              if healthy; then ok=1; break; fi
+              sleep 2
+            done
+            [ -n "$ok" ] || rollback
+            sudo docker exec "$C" sh -c 'test -w /app/data' || rollback
+            if exists "$OLD"; then sudo docker rm "$OLD"; fi
+            sudo docker images "$IMAGE_NAME" --format '{{.Repository}}:{{.Tag}}' | { grep -vxF "$IMAGE" || true; } | xargs -r sudo docker rmi || true

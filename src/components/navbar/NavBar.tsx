@@ -6,7 +6,6 @@ import {
   Toolbar,
   Box,
   IconButton,
-  useMediaQuery,
   useTheme,
   Typography,
   Container,
@@ -31,8 +30,6 @@ export const NAV_ITEMS = [
 
 const Navbar = () => {
   const theme = useTheme();
-  // Using 'sm' or 'md' depending on how many nav items you have
-  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   const handleDrawerToggle = () => {
@@ -67,27 +64,31 @@ const Navbar = () => {
           </Typography>
 
           {/* Desktop Navigation */}
-          {!isMobile && (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-              <DesktopMenu items={NAV_ITEMS} />
-              <ThemeToggle />
-            </Box>
-          )}
+          <Box
+            sx={{
+              display: { xs: 'none', md: 'flex' },
+              alignItems: 'center',
+              gap: 2,
+            }}
+          >
+            <DesktopMenu items={NAV_ITEMS} />
+            <ThemeToggle />
+          </Box>
 
           {/* Mobile Actions */}
-          {isMobile && (
-            <Box sx={{ display: 'flex', alignItems: 'center' }}>
-              <IconButton
-                color="inherit"
-                aria-label="open drawer"
-                edge="end"
-                onClick={handleDrawerToggle}
-                sx={{ ml: 1 }}
-              >
-                <MenuIcon />
-              </IconButton>
-            </Box>
-          )}
+          <Box
+            sx={{ display: { xs: 'flex', md: 'none' }, alignItems: 'center' }}
+          >
+            <IconButton
+              color="inherit"
+              aria-label="open drawer"
+              edge="end"
+              onClick={handleDrawerToggle}
+              sx={{ ml: 1 }}
+            >
+              <MenuIcon />
+            </IconButton>
+          </Box>
         </Toolbar>
       </Container>
 

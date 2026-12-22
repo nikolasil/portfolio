@@ -7,7 +7,6 @@ import {
   Stack,
   Paper,
   useTheme,
-  Grow,
   Chip,
   Divider,
 } from '@mui/material';
@@ -47,10 +46,16 @@ const EducationItem = ({
   const theme = useTheme();
 
   return (
-    <Grow in timeout={500 + index * 200}>
       <Paper
         elevation={0}
         sx={{
+          '@keyframes educationIn': {
+            from: { opacity: 0, scale: '0.9' },
+            to: { opacity: 1, scale: '1' },
+          },
+          '@media (prefers-reduced-motion: no-preference)': {
+            animation: `educationIn ${500 + index * 200}ms ease backwards`,
+          },
           p: { xs: 3, md: 4 },
           borderRadius: 4,
           border: `1px solid ${theme.palette.divider}`,
@@ -66,6 +71,7 @@ const EducationItem = ({
           <Box>
             <Typography
               variant="h5"
+              component="h2"
               fontWeight="800"
               color="primary.main"
               gutterBottom
@@ -73,7 +79,7 @@ const EducationItem = ({
             >
               {edu.title}
             </Typography>
-            <Typography variant="subtitle1" fontWeight="600">
+            <Typography variant="subtitle1" component="p" fontWeight="600">
               {edu.subtitle}
             </Typography>
             {edu.department && (
@@ -131,7 +137,6 @@ const EducationItem = ({
           ))}
         </Box>
       </Paper>
-    </Grow>
   );
 };
 
@@ -156,6 +161,7 @@ const EducationSection = () => {
           <SchoolIcon sx={{ fontSize: '2rem' }} color="primary" />
           <Typography
             variant="h3"
+            component="h1"
             fontWeight="900"
             letterSpacing="-0.02em"
             fontSize="2rem"

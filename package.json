@@ -6,29 +6,30 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@emotion/cache": "^11.14.0",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@mui/icons-material": "^7.3.7",
     "@mui/material": "^7.3.7",
-    "next": "^16.1.6",
-    "nodemailer": "^7.0.13",
+    "@mui/material-nextjs": "^7.3.10",
+    "next": "^16.5.3",
+    "nodemailer": "^11.1.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3",
-    "@tailwindcss/postcss": "^4",
-    "@types/ityped": "^1.0.3",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^25",
-    "@types/nodemailer": "^7.0.9",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.1.6",
-    "tailwindcss": "^4",
+    "eslint-config-next": "^16.5.3",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5"
   }
 }

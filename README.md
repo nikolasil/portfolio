@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Portfolio
 
-## Getting Started
+Personal portfolio site, served at https://iliopoulos.work.
 
-First, run the development server:
+## Stack
+
+Next.js 16 (App Router, standalone output), React 19, TypeScript, MUI, Tailwind CSS 4, Nodemailer. Ships as an arm64 Docker image (Node 24) running on EC2.
+
+## Commands
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm ci             # install
+npm run dev        # dev server on http://localhost:3000
+npm run lint       # ESLint
+npm run typecheck  # tsc (on a fresh clone, run `npx next typegen` first)
+npm run build      # production build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Configuration
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Environment variables:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `GMAIL_USER`
+- `GMAIL_APP_PASSWORD`
+- `ADMIN_SECRET`
 
-## Learn More
+Runtime data is stored in `/app/data`. In production it is a volume mounted from `~/portfolio-data` on the host, which must be writable by uid 1001.
 
-To learn more about Next.js, take a look at the following resources:
+## Deploy
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+A push to `main` runs `.github/workflows/build-deploy.yml`:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. Lint and typecheck, then build and push `nikolasil/portfolio:latest` and `:<short sha>`.
+2. Over SSH, pull the new image, keep the running container as `portfolio-prev`, and start the new one (host port 8080).
+3. Check that the site responds and `/app/data` is writable. On success, remove the previous container and old images.
 
-## Deploy on Vercel
+## Rollback
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+A failed deploy rolls back to the previous container automatically. To undo a deploy that passed its checks, revert the commit and push to `main`.

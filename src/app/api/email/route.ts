@@ -1,131 +1,117 @@
 import { NextRequest, NextResponse } from 'next/server';
-import nodemailer from 'nodemailer';
 import dns from 'dns/promises';
+import { clientIp } from '@/lib/server/clientIp';
+import { getMailer, reserveAutoReply } from '@/lib/server/mail';
+import { createLimiter } from '@/lib/server/rateLimit';
+import { escapeHtml, isObject, stripNewlines } from '@/lib/server/text';
 
-// --- CONFIGURATION ---
-const MAX_REQUESTS = 5;
-const WINDOW = 60 * 60 * 1000;
-const RATE_LIMIT: Record<string, { count: number; lastReset: number }> = {};
+const HOUR = 60 * 60 * 1000;
+const sendLimit = createLimiter(5, HOUR);
+// Separate, generous cap on requests that get as far as a DNS lookup.
+const lookupLimit = createLimiter(30, HOUR);
 
-// --- UTILS ---
+const EMAIL_PATTERN = /^[^\s@,;:<>()"\[\]\\]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+
 async function domainHasMX(email: string) {
-  const domain = email.split('@')[1];
   try {
-    const records = await dns.resolveMx(domain);
-    return records && records.length > 0;
+    const records = await dns.resolveMx(email.split('@')[1]);
+    return records.length > 0;
   } catch {
     return false;
   }
 }
 
+const fail = (message: string, status: number) =>
+  NextResponse.json({ message }, { status });
+
+const tooMany = () => fail('Too many messages. Try again later.', 429);
+
+function parseForm(body: Record<string, unknown>) {
+  const { name, email, message } = body;
+  if (
+    typeof name !== 'string' ||
+    typeof email !== 'string' ||
+    typeof message !== 'string'
+  ) {
+    return null;
+  }
+  const form = {
+    name: name.trim(),
+    email: email.trim(),
+    message: message.trim(),
+  };
+  const valid =
+    form.name.length >= 2 &&
+    form.name.length <= 100 &&
+    form.message.length >= 10 &&
+    form.message.length <= 5000 &&
+    form.email.length <= 254 &&
+    EMAIL_PATTERN.test(form.email);
+  return valid ? form : null;
+}
+
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { name, email, message, _honeypot } = body; // _honeypot is the trap
+    const body: unknown = await req.json().catch(() => null);
+    if (!isObject(body)) return fail('Invalid input data', 400);
 
-    // 1. Honeypot check: If this hidden field is filled, it's a bot
-    if (_honeypot) {
-      return NextResponse.json({ message: 'Bot detected' }, { status: 400 });
+    // Honeypot: a hidden field that only bots fill in.
+    if (body._honeypot) return fail('Bot detected', 400);
+
+    const form = parseForm(body);
+    if (!form) return fail('Invalid input data', 400);
+    const { name, email, message } = form;
+
+    const ip = clientIp(req);
+    if (sendLimit.isLimited(ip) || !lookupLimit.take(ip)) return tooMany();
+    if (!(await domainHasMX(email))) {
+      return fail('Email domain is unreachable', 400);
     }
+    if (!sendLimit.take(ip)) return tooMany();
 
-    // 2. Rate Limiting (Memory-based)
-    const ip = req.headers.get('x-forwarded-for') || '127.0.0.1';
-    const now = Date.now();
-    if (!RATE_LIMIT[ip] || now - RATE_LIMIT[ip].lastReset > WINDOW) {
-      RATE_LIMIT[ip] = { count: 1, lastReset: now };
-    } else {
-      if (RATE_LIMIT[ip].count >= MAX_REQUESTS) {
-        return NextResponse.json(
-          { message: 'Too many messages. Try again later.' },
-          { status: 429 },
-        );
+    const mailer = getMailer();
+    if (!mailer) throw new Error('Mail credentials are not configured');
+    const from = `"Nikolas Portfolio Website" <${mailer.user}>`;
+    // An address object is never re-parsed into several recipients.
+    const sender = { name: '', address: email };
+
+    await mailer.transporter.sendMail({
+      from,
+      to: mailer.user,
+      replyTo: sender,
+      subject: stripNewlines(
+        `Nikolas Portfolio Website: New message from ${name}`,
+      ),
+      text: `${message}\n\nFrom: ${name} (${email})`,
+      html: `
+        <p>${escapeHtml(message).replace(/\r\n|\r|\n/g, '<br/>')}</p>
+        <p><strong>From:</strong> ${escapeHtml(name)} (${escapeHtml(email)})</p>
+      `,
+    });
+
+    // The auto-reply goes to an unverified address, so it carries no user input.
+    try {
+      if (await reserveAutoReply(email)) {
+        await mailer.transporter.sendMail({
+          from,
+          to: sender,
+          subject: 'Thank you for reaching out!',
+          text: 'Hi,\n\nThank you for your message! I’ll get back to you soon.\n\nBest regards,\nNikolas Iliopoulos',
+          html: `
+            <p>Hi,</p>
+            <p>Thank you for your message! I’ll get back to you soon.</p>
+            <br/>
+            <p>Best regards,<br/>Nikolas Iliopoulos</p>
+          `,
+        });
       }
-      RATE_LIMIT[ip].count++;
-    }
-
-    // 3. Robust Validation
-    if (
-      !name ||
-      name.length < 2 ||
-      !email.includes('@') ||
-      message.length < 10
-    ) {
-      return NextResponse.json(
-        { message: 'Invalid input data' },
-        { status: 400 },
-      );
-    }
-
-    const isValidDomain = await domainHasMX(email);
-    if (!isValidDomain) {
-      return NextResponse.json(
-        { message: 'Email domain is unreachable' },
-        { status: 400 },
-      );
-    }
-
-    const transporter = nodemailer.createTransport({
-      service: 'gmail',
-      auth: {
-        user: process.env.GMAIL_USER,
-        pass: process.env.GMAIL_APP_PASSWORD,
-      },
-    });
-
-    // 4. THE ROBUST SEND:
-    // We create the promises but don't "await" them individually yet.
-    const adminMailPromise = transporter.sendMail({
-      from: `"Nikolas Portfolio Website" <${process.env.GMAIL_USER}>`,
-      to: process.env.GMAIL_USER,
-      replyTo: email,
-      subject: `Nikolas Portfolio Website: New message from ${name}`,
-      html: `
-        <p>${message}</p>
-        <p><strong>From:</strong> ${name} (${email})</p>
-      `,
-    });
-
-    const thankYouPromise = transporter.sendMail({
-      from: `"Nikolas Portfolio Website" <${process.env.GMAIL_USER}>`,
-      to: email,
-      subject: 'Thank you for reaching out!',
-      html: `
-        <p>Hi ${name},</p>
-        <p>Thank you for your message! I’ll get back to you soon.</p>
-        <br/>
-        <p>Best regards,<br/>Nikolas Iliopoulos</p>
-      `,
-    });
-
-    // Fire both at once and wait for both to finish (whether they pass or fail)
-    const results = await Promise.allSettled([
-      adminMailPromise,
-      thankYouPromise,
-    ]);
-
-    // Check if the ADMIN mail specifically failed
-    if (results[0].status === 'rejected') {
-      console.error(
-        'Critical Error: Admin email failed to send:',
-        results[0].reason,
-      );
-      throw new Error('Could not notify the owner.');
-    }
-
-    // Just log if the thank-you mail failed, but don't stop the success response
-    if (results[1].status === 'rejected') {
-      console.warn(
-        'Minor Issue: Auto-reply to guest failed:',
-        results[1].reason,
-      );
+    } catch (error) {
+      console.warn('Auto-reply to guest failed:', error);
     }
 
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error('API Error:', err);
-    return NextResponse.json(
-      { message: 'Server error.' },
-      { status: 500 },
-    );
+    return fail('Server error.', 500);
   }
 }

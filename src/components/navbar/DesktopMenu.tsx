@@ -19,6 +19,7 @@ const DesktopMenu = ({ items }: DesktopMenuProps) => {
   return (
     <Box
       component="nav"
+      aria-label="Main"
       sx={{
         display: 'flex',
         justifyContent: 'center',
@@ -35,6 +36,7 @@ const DesktopMenu = ({ items }: DesktopMenuProps) => {
             component={Link}
             href={page.navLink}
             underline="none"
+            aria-current={isActive ? 'page' : undefined}
             sx={{
               position: 'relative',
               fontSize: '1rem',

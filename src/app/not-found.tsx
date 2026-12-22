@@ -8,7 +8,7 @@ const NotFoundSection = () => {
   return (
     <Box
       sx={{
-        height: 'calc(100dvh - 64px)',
+        minHeight: 'calc(100dvh - 64px)',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'center',
@@ -19,12 +19,17 @@ const NotFoundSection = () => {
     >
       <Typography
         variant="h1"
+        component="p"
         sx={{
           fontWeight: 900,
           fontSize: { xs: '8rem', md: '12rem' },
           lineHeight: 1,
           background: (theme) =>
-            `linear-gradient(45deg, ${theme.palette.primary.main}, ${theme.palette.primary.light})`,
+            `linear-gradient(45deg, ${theme.palette.primary.main}, ${
+              theme.palette.mode === 'light'
+                ? theme.palette.primary.dark
+                : theme.palette.primary.light
+            })`,
           WebkitBackgroundClip: 'text',
           WebkitTextFillColor: 'transparent',
           mb: 1,
@@ -32,7 +37,7 @@ const NotFoundSection = () => {
       >
         404
       </Typography>
-      <Typography variant="h5" sx={{ mb: 2 }}>
+      <Typography variant="h5" component="h1" sx={{ mb: 2 }}>
         Oops! Page Not Found
       </Typography>
       <Typography variant="body1" color="text.secondary" maxWidth={400} mb={4}>

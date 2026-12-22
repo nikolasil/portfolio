@@ -13,8 +13,16 @@ import {
   Divider,
   Box,
   Fade,
-  Button,
 } from '@mui/material';
+import PauseIcon from '@mui/icons-material/Pause';
+import PlayArrowIcon from '@mui/icons-material/PlayArrow';
+import {
+  createStar,
+  startStarfield,
+  type InteractionMode,
+  type StarfieldState,
+} from './starfield/engine';
+import { useAnimationPaused } from './starfield/useAnimationPaused';
 
 // --- Icons ---
 const IconAttract = () => (
@@ -150,27 +158,10 @@ interface StarDotsBackgroundProps {
   twinkle?: boolean;
   connectDistance?: number;
   shootingStarFrequency?: number;
-  initialInteractionMode?: 'repulse' | 'attract' | 'none';
+  initialInteractionMode?: InteractionMode;
   starColor?: string;
   bgColor?: string;
   showControls?: boolean;
-}
-
-interface Star {
-  x: number;
-  y: number;
-  r: number;
-  vx: number;
-  vy: number;
-  phase: number;
-}
-interface ShootingStar {
-  x: number;
-  y: number;
-  len: number;
-  speed: number;
-  size: number;
-  color: string;
 }
 
 const MIN_STARS = 200;
@@ -193,379 +184,115 @@ const StarDotsBackground = React.memo(
     const isMobile = useMediaQuery(theme.breakpoints.down('md'));
     const pathname = usePathname();
     const isHomePage = pathname === '/';
-    const finalConnectDist = isMobile ? connectDistance / 2 : connectDistance;
     const finalMaxSpeed = isMobile ? maxSpeed / 2 : maxSpeed;
+    const isDark = theme.palette.mode === 'dark';
+    const finalRgb = starColor || (isDark ? '200, 220, 255' : '60, 60, 80');
+    const finalBg = bgColor || (isDark ? '#050508' : '#f0f2f5');
+    const mobileQuery = theme.breakpoints.down('md').replace('@media ', '');
 
-    const [mode, setMode] = useState<'repulse' | 'attract' | 'none'>(
-      initialInteractionMode,
-    );
-    const [displayCount, setDisplayCount] = useState(
-      isMobile ? Math.floor(starCount / 2) : starCount,
-    );
+    const [mode, setMode] = useState<InteractionMode>(initialInteractionMode);
+    // null until the user changes the count with the controls
+    const [customCount, setCustomCount] = useState<number | null>(null);
+    const displayCount = customCount ?? starCount;
     const [isMenuOpen, setIsMenuOpen] = useState(false);
-    const [showPopup, setShowPopup] = useState(false);
+    const [paused, setPaused] = useAnimationPaused();
 
     const modeRef = useRef(mode);
     const canvasRef = useRef<HTMLCanvasElement>(null);
-    const starsRef = useRef<Star[]>([]);
-    const shootingStarsRef = useRef<ShootingStar[]>([]);
-    const mouseRef = useRef({ x: -1000, y: -1000, clickBurst: false });
-    const dimsRef = useRef({ w: 0, h: 0 });
+    const redrawRef = useRef<() => void>(() => {});
+    const stateRef = useRef<StarfieldState>({
+      stars: [],
+      shootingStars: [],
+      mouse: { x: -1000, y: -1000, clickBurst: false },
+      w: 0,
+      h: 0,
+      clock: 0,
+      seededMobile: null,
+    });
 
     useEffect(() => {
       modeRef.current = mode;
     }, [mode]);
 
-    // Show popup notification on mount if not seen before
-    useEffect(() => {
-      const hasSeenPopup = localStorage.getItem('star-controls-notified');
-      if (!hasSeenPopup && isHomePage && !isMobile) {
-        const timer = setTimeout(() => setShowPopup(true), 200);
-        return () => clearTimeout(timer);
-      }
-    }, [isHomePage, isMobile]);
-
-    const handleClosePopup = () => {
-      setShowPopup(false);
-      localStorage.setItem('star-controls-notified', 'true');
-    };
-
     const handleAdjustStars = useCallback(
       (amount: number) => {
-        const currentLen = starsRef.current.length;
-        let newLen = currentLen + amount;
-        if (newLen < MIN_STARS) newLen = MIN_STARS;
-        if (newLen > MAX_STARS) newLen = MAX_STARS;
+        const state = stateRef.current;
+        const currentLen = state.stars.length;
+        const newLen = Math.min(
+          MAX_STARS,
+          Math.max(MIN_STARS, currentLen + amount),
+        );
         if (newLen === currentLen) return;
 
         if (newLen > currentLen) {
-          const starsToAdd = newLen - currentLen;
-          for (let i = 0; i < starsToAdd; i++) {
-            starsRef.current.push({
-              x: Math.random() * (dimsRef.current.w || window.innerWidth),
-              y: Math.random() * (dimsRef.current.h || window.innerHeight),
-              r: Math.random() * 1.2 + 0.5,
-              vx: (Math.random() - 0.5) * finalMaxSpeed,
-              vy: (Math.random() - 0.5) * finalMaxSpeed,
-              phase: Math.random() * Math.PI * 2,
-            });
+          for (let i = currentLen; i < newLen; i++) {
+            state.stars.push(createStar(state.w, state.h, finalMaxSpeed));
           }
         } else {
-          starsRef.current.splice(newLen);
+          state.stars.splice(newLen);
         }
-        setDisplayCount(newLen);
+        setCustomCount(newLen);
+        redrawRef.current();
       },
       [finalMaxSpeed],
     );
 
     const handleSpawnMeteor = useCallback(() => {
-      const isDark = theme.palette.mode === 'dark';
-      const color = starColor
-        ? starColor
-        : isDark
-          ? '200, 220, 255'
-          : '60, 60, 80';
-      shootingStarsRef.current.push({
-        x: Math.random() * (dimsRef.current.w || window.innerWidth),
+      const state = stateRef.current;
+      state.shootingStars.push({
+        x: Math.random() * state.w,
         y: -50,
         len: Math.random() * 150 + 100,
         speed: Math.random() * 15 + 12,
         size: Math.random() * 2 + 1,
-        color: color,
+        color: finalRgb,
       });
-    }, [theme.palette.mode, starColor]);
+    }, [finalRgb]);
 
     useEffect(() => {
       const canvas = canvasRef.current;
       if (!canvas) return;
-      const ctx = canvas.getContext('2d', { alpha: false });
-      if (!ctx) return;
-
-      const isDark = theme.palette.mode === 'dark';
-      const finalRgb = starColor
-        ? starColor
-        : isDark
-          ? '200, 220, 255'
-          : '60, 60, 80';
-      const finalBg = bgColor ? bgColor : isDark ? '#050508' : '#f0f2f5';
-
-      const createStarSprite = (color: string) => {
-        const sprite = document.createElement('canvas');
-        sprite.width = 32;
-        sprite.height = 32;
-        const sCtx = sprite.getContext('2d')!;
-        const grad = sCtx.createRadialGradient(16, 16, 0, 16, 16, 16);
-        grad.addColorStop(0, `rgba(${color}, 1)`);
-        grad.addColorStop(0.2, `rgba(${color}, 0.3)`);
-        grad.addColorStop(1, `rgba(${color}, 0)`);
-        sCtx.fillStyle = grad;
-        sCtx.fillRect(0, 0, 32, 32);
-        return sprite;
-      };
-      const starSprite = createStarSprite(finalRgb);
-
-      const initStars = () => {
-        if (starsRef.current.length === 0) {
-          const count = isMobile ? Math.floor(starCount / 2) : starCount;
-          setDisplayCount(count);
-          starsRef.current = Array.from({ length: count }, () => ({
-            x: Math.random() * window.innerWidth,
-            y: Math.random() * window.innerHeight,
-            r: Math.random() * 1.2 + 0.5,
-            vx: (Math.random() - 0.5) * finalMaxSpeed,
-            vy: (Math.random() - 0.5) * finalMaxSpeed,
-            phase: Math.random() * Math.PI * 2,
-          }));
-        }
-      };
-
-      const handleResize = () => {
-        const dpr = window.devicePixelRatio || 1;
-        dimsRef.current.w = window.innerWidth;
-        dimsRef.current.h = window.innerHeight;
-        canvas.width = dimsRef.current.w * dpr;
-        canvas.height = dimsRef.current.h * dpr;
-        ctx.scale(dpr, dpr);
-      };
-
-      handleResize();
-      initStars();
-
-      let frameId: number;
-      const render = (time: number) => {
-        const { w, h } = dimsRef.current;
-        const stars = starsRef.current;
-        const currentMode = modeRef.current;
-        ctx.fillStyle = finalBg;
-        ctx.fillRect(0, 0, w, h);
-
-        if (Math.random() < shootingStarFrequency) {
-          shootingStarsRef.current.push({
-            x: Math.random() * w,
-            y: 0,
-            len: Math.random() * 100 + 50,
-            speed: Math.random() * 12 + 10,
-            size: Math.random() * 1.5 + 0.5,
-            color: finalRgb,
-          });
-        }
-
-        for (let i = shootingStarsRef.current.length - 1; i >= 0; i--) {
-          const s = shootingStarsRef.current[i];
-          s.x += s.speed;
-          s.y += s.speed;
-          for (let j = 0; j < stars.length; j++) {
-            const star = stars[j];
-            const dx = star.x - s.x;
-            const dy = star.y - s.y;
-            const distSq = dx * dx + dy * dy;
-            const influenceRadius = 80;
-            if (distSq < influenceRadius * influenceRadius) {
-              const dist = Math.sqrt(distSq);
-              const force = (influenceRadius - dist) / influenceRadius;
-              star.vx += (dx / dist) * force * 3;
-              star.vy += (dy / dist) * force * 3;
-            }
-          }
-          const trailGrad = ctx.createLinearGradient(
-            s.x,
-            s.y,
-            s.x - s.len,
-            s.y - s.len,
-          );
-          trailGrad.addColorStop(0, `rgba(${s.color}, 0.8)`);
-          trailGrad.addColorStop(1, `rgba(${s.color}, 0)`);
-          ctx.beginPath();
-          ctx.strokeStyle = trailGrad;
-          ctx.lineWidth = s.size;
-          ctx.lineCap = 'round';
-          ctx.moveTo(s.x, s.y);
-          ctx.lineTo(s.x - s.len, s.y - s.len);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.fillStyle = `rgba(${s.color}, 1)`;
-          ctx.arc(s.x, s.y, s.size * 1.2, 0, Math.PI * 2);
-          ctx.fill();
-          if (s.x > w + 200 || s.y > h + 200)
-            shootingStarsRef.current.splice(i, 1);
-        }
-
-        const gridSize = finalConnectDist || 100;
-        const cols = Math.ceil(w / gridSize);
-        const rows = Math.ceil(h / gridSize);
-        const grid: number[][] = new Array(cols * rows);
-        const mouseRadius = 150;
-
-        for (let i = 0; i < stars.length; i++) {
-          const s = stars[i];
-          if (!isMobile && currentMode !== 'none') {
-            const dx = mouseRef.current.x - s.x;
-            const dy = mouseRef.current.y - s.y;
-            const distSq = dx * dx + dy * dy;
-            if (distSq < mouseRadius * mouseRadius) {
-              const dist = Math.sqrt(distSq);
-              const force = (mouseRadius - dist) / mouseRadius;
-              const direction = currentMode === 'repulse' ? 1 : -1;
-              s.vx -= (dx / dist) * force * 0.5 * direction;
-              s.vy -= (dy / dist) * force * 0.5 * direction;
-            }
-          }
-          if (!isMobile && mouseRef.current.clickBurst) {
-            const dx = mouseRef.current.x - s.x;
-            const dy = mouseRef.current.y - s.y;
-            const distSq = dx * dx + dy * dy;
-            if (distSq < 300 * 300) {
-              const dist = Math.sqrt(distSq);
-              const force = (300 - dist) / 300;
-              s.vx -= (dx / dist) * force * 10;
-              s.vy -= (dy / dist) * force * 10;
-            }
-          }
-          s.x += s.vx;
-          s.y += s.vy;
-          s.vx *= 0.98;
-          s.vy *= 0.98;
-          if (s.x < 0) s.x = w;
-          else if (s.x > w) s.x = 0;
-          if (s.y < 0) s.y = h;
-          else if (s.y > h) s.y = 0;
-          if (Math.abs(s.vx) < 0.1 && Math.abs(s.vy) < 0.1) {
-            const angle = Math.random() * Math.PI * 2;
-            s.vx += Math.cos(angle) * 0.05;
-            s.vy += Math.sin(angle) * 0.05;
-          }
-          const cx = Math.floor(s.x / gridSize);
-          const cy = Math.floor(s.y / gridSize);
-          if (cx >= 0 && cx < cols && cy >= 0 && cy < rows) {
-            const index = cy * cols + cx;
-            if (!grid[index]) grid[index] = [];
-            grid[index].push(i);
-          }
-        }
-        mouseRef.current.clickBurst = false;
-
-        const avgStarsPerCell = stars.length / (cols * rows || 1);
-        const cleverThreshold = Math.max(6, Math.ceil(avgStarsPerCell * 3));
-        const neighborOffsets = [0, 1, cols - 1, cols, cols + 1];
-        ctx.lineWidth = 0.5;
-
-        for (let i = 0; i < grid.length; i++) {
-          const cellStars = grid[i];
-          if (!cellStars) continue;
-          if (cellStars.length > cleverThreshold) {
-            const centerX = (i % cols) * gridSize + gridSize / 2;
-            const centerY = Math.floor(i / cols) * gridSize + gridSize / 2;
-            const intensity = Math.min(
-              2,
-              (cellStars.length - cleverThreshold) / 5,
-            );
-            const novaSize = gridSize * (1.2 + intensity * 0.5);
-            const novaGrad = ctx.createRadialGradient(
-              centerX,
-              centerY,
-              0,
-              centerX,
-              centerY,
-              novaSize,
-            );
-            novaGrad.addColorStop(0, `rgba(255, 255, 255, ${0.7 * intensity})`);
-            novaGrad.addColorStop(0.2, `rgba(${finalRgb}, ${0.4 * intensity})`);
-            novaGrad.addColorStop(0.6, `rgba(${finalRgb}, ${0.1 * intensity})`);
-            novaGrad.addColorStop(1, `rgba(${finalRgb}, 0)`);
-            ctx.fillStyle = novaGrad;
-            ctx.beginPath();
-            ctx.arc(centerX, centerY, novaSize, 0, Math.PI * 2);
-            ctx.fill();
-            for (const idx of cellStars) {
-              const s = stars[idx];
-              const dx = s.x - centerX;
-              const dy = s.y - centerY;
-              const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-              const explosionForce = 3.5 + intensity * 2;
-              s.vx += (dx / dist) * explosionForce;
-              s.vy += (dy / dist) * explosionForce;
-              s.phase += 0.3;
-            }
-          }
-          for (const idx1 of cellStars) {
-            const s1 = stars[idx1];
-            for (const offset of neighborOffsets) {
-              const neighborIdx = i + offset;
-              if (neighborIdx < 0 || neighborIdx >= grid.length) continue;
-              const neighborCell = grid[neighborIdx];
-              if (!neighborCell) continue;
-              for (const idx2 of neighborCell) {
-                if (idx1 >= idx2) continue;
-                const s2 = stars[idx2];
-                const dx = s1.x - s2.x;
-                const dy = s1.y - s2.y;
-                const distSq = dx * dx + dy * dy;
-                if (distSq < finalConnectDist * finalConnectDist) {
-                  const alpha = 1 - Math.sqrt(distSq) / finalConnectDist;
-                  ctx.beginPath();
-                  ctx.strokeStyle = `rgba(${finalRgb}, ${alpha * 0.15})`;
-                  ctx.moveTo(s1.x, s1.y);
-                  ctx.lineTo(s2.x, s2.y);
-                  ctx.stroke();
-                }
-              }
-            }
-          }
-        }
-        for (const s of stars) {
-          ctx.globalAlpha = twinkle
-            ? 0.3 + Math.abs(Math.sin(time * 0.001 + s.phase)) * 0.7
-            : 1;
-          const drawSize = s.r * 8;
-          ctx.drawImage(
-            starSprite,
-            s.x - drawSize / 2,
-            s.y - drawSize / 2,
-            drawSize,
-            drawSize,
-          );
-        }
-        ctx.globalAlpha = 1;
-        frameId = requestAnimationFrame(render);
-      };
-
-      frameId = requestAnimationFrame(render);
-      const onMouseMove = (e: MouseEvent) => {
-        if (isMobile) return;
-        mouseRef.current.x = e.clientX;
-        mouseRef.current.y = e.clientY;
-      };
-      const onMouseDown = () => {
-        if (isMobile) return;
-        mouseRef.current.clickBurst = true;
-      };
-      window.addEventListener('resize', handleResize);
-      if (!isMobile) {
-        window.addEventListener('mousemove', onMouseMove);
-        window.addEventListener('mousedown', onMouseDown);
-      }
+      const starfield = startStarfield(canvas, {
+        state: stateRef.current,
+        getMode: () => modeRef.current,
+        mobileQuery,
+        paused,
+        rgb: finalRgb,
+        background: finalBg,
+        starCount,
+        maxSpeed,
+        connectDistance,
+        twinkle,
+        shootingStarFrequency,
+        onReseed: () => setCustomCount(null),
+      });
+      if (!starfield) return;
+      redrawRef.current = starfield.redraw;
       return () => {
-        window.removeEventListener('resize', handleResize);
-        window.removeEventListener('mousemove', onMouseMove);
-        window.removeEventListener('mousedown', onMouseDown);
-        cancelAnimationFrame(frameId);
+        redrawRef.current = () => {};
+        starfield.stop();
       };
     }, [
-      theme.palette.mode,
-      finalConnectDist,
-      finalMaxSpeed,
+      mobileQuery,
+      paused,
+      finalRgb,
+      finalBg,
+      starCount,
+      maxSpeed,
+      connectDistance,
       twinkle,
       shootingStarFrequency,
-      starColor,
-      bgColor,
-      isMobile,
-      starCount,
     ]);
+
+    const pauseLabel = paused
+      ? 'Play background animation'
+      : 'Pause background animation';
 
     return (
       <>
         <canvas
           ref={canvasRef}
+          aria-hidden="true"
           style={{
             position: 'fixed',
             top: 0,
@@ -574,18 +301,43 @@ const StarDotsBackground = React.memo(
             height: '100vh',
             zIndex: -1,
             pointerEvents: 'none',
-            background: bgColor
-              ? bgColor
-              : theme.palette.mode === 'dark'
-                ? '#050508'
-                : '#f0f2f5',
+            background: finalBg,
           }}
         />
 
+        {/* Kept in the bottom-left corner, clear of the other fixed controls */}
+        <Tooltip title={pauseLabel} placement="right">
+          <IconButton
+            aria-label={pauseLabel}
+            onClick={() => setPaused(!paused)}
+            sx={{
+              position: 'fixed',
+              bottom: 4,
+              left: { xs: 2, md: 8 },
+              zIndex: 21,
+              width: { xs: 24, md: 32 },
+              height: { xs: 24, md: 32 },
+              p: 0,
+              color: 'text.primary',
+              bgcolor: 'background.paper',
+              border: '1px solid',
+              borderColor: 'divider',
+              opacity: 0.6,
+              '&:hover, &.Mui-focusVisible': {
+                opacity: 1,
+                bgcolor: 'background.paper',
+              },
+              '& svg': { fontSize: { xs: 16, md: 20 } },
+            }}
+          >
+            {paused ? <PlayArrowIcon /> : <PauseIcon />}
+          </IconButton>
+        </Tooltip>
+
         {!isMobile && showControls && isHomePage && (
           <>
-            {/* New Feature Popup Notification */}
-            <Fade in={showPopup && !isMenuOpen} timeout={600}>
+            {/* Tip, shown alongside the open controls */}
+            <Fade in={isMenuOpen} timeout={600} mountOnEnter unmountOnExit>
               <Paper
                 elevation={12}
                 sx={{
@@ -612,27 +364,22 @@ const StarDotsBackground = React.memo(
                   },
                 }}
               >
-                <Typography variant="subtitle2" fontWeight={700} gutterBottom>
+                <Typography
+                  variant="subtitle2"
+                  component="p"
+                  fontWeight={700}
+                  gutterBottom
+                >
                   Interactive Stars! ✨
                 </Typography>
                 <Typography
                   variant="caption"
                   display="block"
-                  sx={{ mb: 2, opacity: 0.8 }}
+                  sx={{ opacity: 0.8 }}
                 >
-                  Click here to change star density, gravity modes, or spawn
-                  meteors.
+                  Use these controls to change star density, gravity modes, or
+                  spawn meteors.
                 </Typography>
-                <Button
-                  size="small"
-                  fullWidth
-                  variant="contained"
-                  disableElevation
-                  onClick={handleClosePopup}
-                  sx={{ borderRadius: '8px', fontSize: '0.7rem' }}
-                >
-                  Got it
-                </Button>
               </Paper>
             </Fade>
 
@@ -641,10 +388,7 @@ const StarDotsBackground = React.memo(
               placement="left"
             >
               <IconButton
-                onClick={() => {
-                  setIsMenuOpen((prev) => !prev);
-                  if (showPopup) handleClosePopup();
-                }}
+                onClick={() => setIsMenuOpen((prev) => !prev)}
                 sx={{
                   position: 'fixed',
                   bottom: 24,
@@ -773,6 +517,7 @@ const StarDotsBackground = React.memo(
                   </Typography>
                   <IconButton
                     size="small"
+                    aria-label="Fewer stars"
                     onClick={() => handleAdjustStars(-STEP_STARS)}
                     disabled={displayCount <= MIN_STARS}
                     sx={{ opacity: displayCount <= MIN_STARS ? 0.3 : 0.7 }}
@@ -792,6 +537,7 @@ const StarDotsBackground = React.memo(
                   </Typography>
                   <IconButton
                     size="small"
+                    aria-label="More stars"
                     onClick={() => handleAdjustStars(STEP_STARS)}
                     disabled={displayCount >= MAX_STARS}
                     sx={{ opacity: displayCount >= MAX_STARS ? 0.3 : 0.7 }}
@@ -820,6 +566,7 @@ const StarDotsBackground = React.memo(
                   <Tooltip title="Spawn Meteor" arrow>
                     <IconButton
                       size="small"
+                      aria-label="Spawn Meteor"
                       onClick={handleSpawnMeteor}
                       sx={{
                         opacity: 0.7,

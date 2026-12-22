@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Snackbar,
@@ -14,6 +14,17 @@ import {
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import MapsUgcIcon from '@mui/icons-material/MapsUgc';
+import {
+  claimPopupSlot,
+  isSnoozed,
+  readStored,
+  writeStored,
+} from './HiringModal';
+
+const VISITED_KEY = 'hasVisitedWall';
+const DISMISSED_AT_KEY = 'wall_popup_dismissed_at';
+// Later than HiringModal, which gets first claim on the session's one popup.
+const DELAY_MS = 20000;
 
 function TransitionUp(props: SlideProps) {
   return <Slide {...props} direction="up" />;
@@ -24,52 +35,55 @@ export default function WallPopup() {
   const pathname = usePathname();
   const router = useRouter();
 
+  const blocked = pathname === '/wall' || pathname.startsWith('/admin');
+  const startedAt = useRef<number | null>(null);
+
   useEffect(() => {
-    // 1. If the user is currently on the wall, mark it as visited in storage
-    if (pathname === '/wall') {
-      localStorage.setItem('hasVisitedWall', 'true');
-      return;
-    }
+    if (pathname === '/wall') writeStored(VISITED_KEY, 'true');
+    if (blocked) return;
+    if (readStored(VISITED_KEY) || isSnoozed(DISMISSED_AT_KEY)) return;
 
-    // 2. Check if the user has EVER visited the wall previously
-    const hasVisited = localStorage.getItem('hasVisitedWall');
-    if (hasVisited) {
-      return;
-    }
-
-    // 3. If they haven't visited and aren't on the wall, trigger popup
-    const timer = setTimeout(() => {
-      setOpen(true);
-    }, 5000);
-
+    // Count from the first eligible page, not from the latest navigation.
+    startedAt.current ??= Date.now();
+    const remaining = DELAY_MS - (Date.now() - startedAt.current);
+    const timer = setTimeout(
+      () => {
+        if (claimPopupSlot()) setOpen(true);
+      },
+      Math.max(0, remaining),
+    );
     return () => clearTimeout(timer);
-  }, [pathname]);
+  }, [pathname, blocked]);
+
+  const dismiss = () => {
+    setOpen(false);
+    writeStored(DISMISSED_AT_KEY, String(Date.now()));
+  };
 
   const handleClose = (
     event?: React.SyntheticEvent | Event,
     reason?: string,
   ) => {
     if (reason === 'clickaway') return;
-    setOpen(false);
+    dismiss();
   };
 
   const handleNavigate = () => {
-    // Optional: Set it immediately upon click, though the useEffect will catch it anyway
-    localStorage.setItem('hasVisitedWall', 'true');
-    setOpen(false);
+    writeStored(VISITED_KEY, 'true');
+    dismiss();
     router.push('/wall');
   };
 
   return (
     <Snackbar
-      open={open}
-      autoHideDuration={8000}
+      open={open && !blocked}
       onClose={handleClose}
       anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
       TransitionComponent={TransitionUp}
       sx={{ mb: { xs: 2, sm: 4 }, mr: { xs: 0, sm: 2 } }}
     >
       <Alert
+        role="status"
         icon={<MapsUgcIcon fontSize="medium" />}
         severity="info"
         variant="outlined"
@@ -99,7 +113,7 @@ export default function WallPopup() {
             </Button>
             <IconButton
               size="small"
-              aria-label="close"
+              aria-label="Close"
               color="inherit"
               onClick={handleClose}
             >
@@ -116,7 +130,7 @@ export default function WallPopup() {
             Check out the Wall of Fame!
           </Typography>
           <Typography variant="caption" color="text.secondary">
-            See what other have leaved behind. Leave your own message too!
+            See what others have left behind. Leave your own message too!
           </Typography>
         </Box>
       </Alert>

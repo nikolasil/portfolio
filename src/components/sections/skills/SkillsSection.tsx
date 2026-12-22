@@ -7,7 +7,6 @@ import {
   Grid,
   Paper,
   useTheme,
-  Grow,
   Chip,
   Fab,
   Zoom,
@@ -129,7 +128,12 @@ const SkillsSection = () => {
     );
   }, [searchTerm]);
 
-  const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+  const scrollToTop = () => window.scrollTo({
+      top: 0,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'instant'
+        : 'smooth',
+    });
 
   return (
     <Box sx={{ py: 4, px: { xs: 2, sm: 4, md: 10 }, minHeight: '100vh' }}>
@@ -145,6 +149,7 @@ const SkillsSection = () => {
           <ConstructionIcon sx={{ fontSize: '2rem' }} color="primary" />
           <Typography
             variant="h3"
+            component="h1"
             fontWeight="900"
             letterSpacing="-0.02em"
             fontSize="2rem"
@@ -187,22 +192,31 @@ const SkillsSection = () => {
               backdropFilter: 'blur(8px)',
             },
           }}
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <SearchIcon color="primary" />
-              </InputAdornment>
-            ),
+          slotProps={{
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon color="primary" />
+                </InputAdornment>
+              ),
+            },
+            htmlInput: { 'aria-label': 'Search skills' },
           }}
         />
       </Stack>
       <Grid container spacing={4}>
         {filteredSkills.map((skillGroup, idx) => (
           <Grid key={skillGroup.category} size={{ xs: 12, sm: 6, lg: 4 }}>
-            <Grow in timeout={300 + idx * 100}>
               <Paper
                 elevation={0}
                 sx={{
+                  '@keyframes skillsIn': {
+                    from: { opacity: 0, scale: '0.9' },
+                    to: { opacity: 1, scale: '1' },
+                  },
+                  '@media (prefers-reduced-motion: no-preference)': {
+                    animation: `skillsIn ${300 + idx * 100}ms ease backwards`,
+                  },
                   p: 4,
                   height: '100%',
                   borderRadius: 6,
@@ -261,6 +275,7 @@ const SkillsSection = () => {
                   </Box>
                   <Typography
                     variant="h6"
+                    component="h2"
                     fontWeight="800"
                     sx={{ letterSpacing: 0.5 }}
                   >
@@ -302,7 +317,6 @@ const SkillsSection = () => {
                   ))}
                 </Box>
               </Paper>
-            </Grow>
           </Grid>
         ))}
       </Grid>
@@ -310,7 +324,7 @@ const SkillsSection = () => {
       {filteredSkills.length === 0 && (
         <Stack alignItems="center" sx={{ mt: 10, opacity: 0.5 }}>
           <ConstructionIcon sx={{ fontSize: 60, mb: 2 }} />
-          <Typography variant="h6">
+          <Typography variant="h6" component="p">
             No skills found matching &quot;{searchTerm}&quot;
           </Typography>
         </Stack>

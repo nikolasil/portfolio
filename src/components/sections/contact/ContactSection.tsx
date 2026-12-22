@@ -59,6 +59,21 @@ const QUICK_TEMPLATES = [
   },
 ];
 
+const EMPTY_FORM = { name: '', email: '', message: '', _honeypot: '' };
+const NO_ERRORS: ContactErrors = { name: '', email: '', message: '' };
+
+// Reads ?form_id on its own, so only this component waits for the client
+// and the rest of the page is still server-rendered.
+const FormIdReader = ({ onFormId }: { onFormId: (id: string) => void }) => {
+  const formId = useSearchParams().get('form_id');
+
+  useEffect(() => {
+    if (formId) onFormId(formId);
+  }, [formId, onFormId]);
+
+  return null;
+};
+
 // --- Sub-components for cleaner JSX ---
 const InfoItem = ({
   icon,
@@ -75,15 +90,18 @@ const InfoItem = ({
 }) => {
   return (
     <Stack direction="row" spacing={2} alignItems="center">
-      <IconButton
+      <Box
+        aria-hidden="true"
         sx={{
+          display: 'flex',
+          p: 1,
+          borderRadius: '50%',
           bgcolor: alpha(color, 0.1),
           color: color,
-          '&:hover': { bgcolor: alpha(color, 0.2) },
         }}
       >
         {icon}
-      </IconButton>
+      </Box>
       <Box>
         <Typography variant="caption" color="text.secondary" display="block">
           {title}
@@ -102,22 +120,12 @@ const InfoItem = ({
   );
 };
 
-const Contact = () => {
+const ContactSection = () => {
   const theme = useTheme();
-  const searchParams = useSearchParams(); // Hook to read URL params
 
   // --- State ---
-  const [form, setForm] = useState({
-    name: '',
-    email: '',
-    message: '',
-    _honeypot: '',
-  });
-  const [errors, setErrors] = useState<ContactErrors>({
-    name: '',
-    email: '',
-    message: '',
-  });
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [errors, setErrors] = useState<ContactErrors>(NO_ERRORS);
   const [loading, setLoading] = useState(false);
   const [snackbar, setSnackbar] = useState({
     open: false,
@@ -125,29 +133,46 @@ const Contact = () => {
     severity: 'success' as 'success' | 'error',
   });
 
+  const [announcement, setAnnouncement] = useState('');
+
   const lastSentRef = useRef(0);
+  const sendingRef = useRef(false);
+  const appliedFormIdRef = useRef<string | null>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const messageRef = useRef<HTMLTextAreaElement>(null);
 
   // --- Logic ---
   const validate = () => {
-    let valid = true;
     const newErrors: ContactErrors = { name: '', email: '', message: '' };
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (form.name.trim().length < 2) {
       newErrors.name = 'Name is too short';
-      valid = false;
     }
     if (!emailRegex.test(form.email)) {
       newErrors.email = 'Invalid email address';
-      valid = false;
     }
     if (form.message.trim().length < 10) {
       newErrors.message = 'Please write a bit more (min 10 chars)';
-      valid = false;
     }
 
     setErrors(newErrors);
-    return valid;
+
+    const firstInvalid = newErrors.name
+      ? nameRef
+      : newErrors.email
+        ? emailRef
+        : newErrors.message
+          ? messageRef
+          : null;
+    firstInvalid?.current?.focus();
+    return !firstInvalid;
+  };
+
+  const showResult = (message: string, severity: 'success' | 'error') => {
+    setSnackbar({ open: true, message, severity });
+    setAnnouncement(message);
   };
 
   const handleChange = (
@@ -162,18 +187,16 @@ const Contact = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const now = Date.now();
+    if (sendingRef.current) return;
+    setAnnouncement('');
 
-    if (now - lastSentRef.current < 20000) {
-      setSnackbar({
-        open: true,
-        message: 'Slow down! Please wait 20s.',
-        severity: 'error',
-      });
+    if (Date.now() - lastSentRef.current < 20000) {
+      showResult('Slow down! Please wait 20s.', 'error');
       return;
     }
 
     if (!validate()) return;
+    sendingRef.current = true;
     setLoading(true);
 
     try {
@@ -183,47 +206,51 @@ const Contact = () => {
         body: JSON.stringify(form),
       });
 
-      if (!res.ok) throw new Error();
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        showResult(
+          typeof data?.message === 'string'
+            ? data.message
+            : 'Failed to send message. Try again later.',
+          'error',
+        );
+        return;
+      }
 
-      setSnackbar({
-        open: true,
-        message: 'Message sent successfully! 🚀',
-        severity: 'success',
-      });
+      showResult('Message sent successfully! 🚀', 'success');
       lastSentRef.current = Date.now();
-      setForm({ name: '', email: '', message: '', _honeypot: '' });
+      setForm(EMPTY_FORM);
     } catch (err) {
       console.debug(err);
-      setSnackbar({
-        open: true,
-        message: 'Failed to send message. Try again later.',
-        severity: 'error',
-      });
+      showResult(
+        'Network error. Check your connection and try again.',
+        'error',
+      );
     } finally {
+      sendingRef.current = false;
       setLoading(false);
     }
   };
 
-  const handleTemplateClick = useCallback(
-    (text: string) => {
-      setForm((prev) => ({ ...prev, message: text }));
-      if (errors.message) {
-        setErrors((prev) => ({ ...prev, message: '' }));
-      }
-    },
-    [errors.message],
-  );
+  const handleTemplateClick = (text: string) => {
+    setForm((prev) => ({ ...prev, message: text }));
+    setErrors((prev) => ({ ...prev, message: '' }));
+  };
 
-  useEffect(() => {
-    const formId = searchParams.get('form_id');
-    if (formId) {
-      const template = QUICK_TEMPLATES.find((t) => t.id === formId);
-      if (template) {
-        handleTemplateClick(template.text);
-      }
-    }
-    // We only want to run this once on mount or when searchParams change
-  }, [errors.message, handleTemplateClick, searchParams]);
+  // Applies the URL template once per form_id value, never over typed text
+  const applyFormId = useCallback((formId: string) => {
+    if (appliedFormIdRef.current === formId) return;
+    appliedFormIdRef.current = formId;
+
+    const template = QUICK_TEMPLATES.find((t) => t.id === formId);
+    if (!template) return;
+
+    setForm((prev) => {
+      const untouched =
+        !prev.message || QUICK_TEMPLATES.some((t) => t.text === prev.message);
+      return untouched ? { ...prev, message: template.text } : prev;
+    });
+  }, []);
 
   return (
     <Box
@@ -234,6 +261,9 @@ const Contact = () => {
         margin: '0 auto',
       }}
     >
+      <Suspense fallback={null}>
+        <FormIdReader onFormId={applyFormId} />
+      </Suspense>
       <Stack
         direction="row"
         alignItems="center"
@@ -244,6 +274,7 @@ const Contact = () => {
         <Phone sx={{ fontSize: '2rem' }} color="primary" />
         <Typography
           variant="h3"
+          component="h1"
           fontWeight="900"
           letterSpacing="-0.02em"
           fontSize="2rem"
@@ -260,6 +291,7 @@ const Contact = () => {
         <Box sx={{ flex: 1 }}>
           <Typography
             variant="h3"
+            component="h2"
             fontWeight="900"
             gutterBottom
             sx={{ letterSpacing: '-0.02em' }}
@@ -311,6 +343,8 @@ const Contact = () => {
                 component="a"
                 href="https://www.linkedin.com/in/nikolasiliopoulos/"
                 target="_blank"
+                rel="noopener noreferrer"
+                aria-label="LinkedIn (opens in new tab)"
                 color="primary"
                 sx={{
                   p: 0,
@@ -324,6 +358,8 @@ const Contact = () => {
                 component="a"
                 href="https://github.com/nikolasil"
                 target="_blank"
+                rel="noopener noreferrer"
+                aria-label="GitHub (opens in new tab)"
                 sx={{
                   p: 0,
                   '&:hover': { transform: 'translateY(-2px)' },
@@ -351,17 +387,13 @@ const Contact = () => {
                   src: 'https://img.shields.io/badge/-LeetCode-FFA116?style=flat&logo=leetcode&logoColor=white',
                   alt: 'LeetCode',
                 },
-                {
-                  href: 'https://discord.com/users/nikolasil#9639',
-                  src: 'https://img.shields.io/badge/-Discord-5865F2?style=flat&logo=discord&logoColor=white',
-                  alt: 'Discord',
-                },
               ].map((badge, idx) => (
                 <Box
                   key={idx}
                   component="a"
                   href={badge.href}
                   target="_blank"
+                  rel="noopener noreferrer"
                   sx={{
                     display: 'inline-block',
                     transition: 'transform 0.2s',
@@ -379,13 +411,27 @@ const Contact = () => {
                   />
                 </Box>
               ))}
+              {/* Discord has no profile URL for a username, so it is text */}
+              <Stack direction="row" spacing={1} alignItems="center">
+                <Image
+                  src="https://img.shields.io/badge/-Discord-5865F2?style=flat&logo=discord&logoColor=white"
+                  alt="Discord"
+                  height={25}
+                  width={100}
+                  unoptimized
+                  style={{ height: '25px', width: 'auto' }}
+                />
+                <Typography variant="body2" component="span">
+                  nikolasil#9639
+                </Typography>
+              </Stack>
             </Stack>
           </Stack>
         </Box>
 
         {/* Right Side: Contact Form */}
         <Box sx={{ flex: 1.2, width: '100%' }}>
-          <Grow in timeout={1000}>
+          <Grow in appear={false}>
             <Paper
               elevation={0}
               sx={{
@@ -400,12 +446,13 @@ const Contact = () => {
                 },
               }}
             >
-              <form onSubmit={handleSubmit}>
+              <form onSubmit={handleSubmit} noValidate>
                 <input
                   type="text"
                   name="_honeypot"
                   style={{ display: 'none' }}
                   tabIndex={-1}
+                  autoComplete="off"
                   value={form._honeypot}
                   onChange={handleChange}
                 />
@@ -414,6 +461,10 @@ const Contact = () => {
                     fullWidth
                     label="Full Name"
                     name="name"
+                    required
+                    autoComplete="name"
+                    inputRef={nameRef}
+                    slotProps={{ htmlInput: { maxLength: 100 } }}
                     variant="filled"
                     value={form.name}
                     onChange={handleChange}
@@ -424,6 +475,11 @@ const Contact = () => {
                     fullWidth
                     label="Email Address"
                     name="email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    inputRef={emailRef}
+                    slotProps={{ htmlInput: { maxLength: 254 } }}
                     variant="filled"
                     value={form.email}
                     onChange={handleChange}
@@ -488,6 +544,9 @@ const Contact = () => {
                     fullWidth
                     label="Your Message"
                     name="message"
+                    required
+                    inputRef={messageRef}
+                    slotProps={{ htmlInput: { maxLength: 5000 } }}
                     multiline
                     rows={4}
                     variant="filled"
@@ -529,6 +588,21 @@ const Contact = () => {
         </Box>
       </Stack>
 
+      <Box
+        role="status"
+        aria-live="polite"
+        sx={{
+          position: 'absolute',
+          width: '1px',
+          height: '1px',
+          overflow: 'hidden',
+          clipPath: 'inset(50%)',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {announcement}
+      </Box>
+
       <Snackbar
         open={snackbar.open}
         autoHideDuration={5000}
@@ -536,6 +610,7 @@ const Contact = () => {
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
       >
         <Alert
+          role="none"
           severity={snackbar.severity}
           variant="filled"
           sx={{ width: '100%', borderRadius: 2 }}
@@ -547,15 +622,4 @@ const Contact = () => {
   );
 };
 
-// This creates the boundary Next.js needs for the build to succeed
-export default function ContactSection() {
-  return (
-    <Suspense fallback={
-      <Box sx={{ p: 4, textAlign: 'center' }}>
-        <CircularProgress />
-      </Box>
-    }>
-      <Contact />
-    </Suspense>
-  );
-}
+export default ContactSection;
