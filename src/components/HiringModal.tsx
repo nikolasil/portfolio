@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Dialog,
   DialogTitle,
@@ -13,39 +13,90 @@ import {
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import WorkOutlineIcon from '@mui/icons-material/WorkOutline';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+
+const SNOOZE_MS = 30 * 24 * 60 * 60 * 1000;
+const SESSION_KEY = 'popup_shown_this_session';
+const DISMISSED_AT_KEY = 'hiring_modal_dismissed_at';
+// Set by "Don't show this again": permanent.
+const NEVER_KEY = 'hiring_modal_dismissed';
+const DELAY_MS = 8000;
+
+// Fallback for when storage is unavailable.
+let shownThisLoad = false;
+
+export function readStored(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function writeStored(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage blocked or full: nothing to remember.
+  }
+}
+
+export function isSnoozed(key: string) {
+  const dismissedAt = Number(readStored(key));
+  return dismissedAt > 0 && Date.now() - dismissedAt < SNOOZE_MS;
+}
+
+/** Claims the single popup slot of this browser session. */
+export function claimPopupSlot() {
+  if (shownThisLoad) return false;
+  try {
+    if (sessionStorage.getItem(SESSION_KEY)) return false;
+    sessionStorage.setItem(SESSION_KEY, 'true');
+  } catch {
+    // Fall back to the in-memory flag.
+  }
+  shownThisLoad = true;
+  return true;
+}
 
 export default function HiringModal() {
   const [open, setOpen] = useState(false);
   const router = useRouter();
+  const pathname = usePathname();
+  const blocked = pathname === '/contact' || pathname.startsWith('/admin');
+  const startedAt = useRef<number | null>(null);
 
   useEffect(() => {
-    // Check if the user has already dismissed this recently
-    const isDismissed = localStorage.getItem('hiring_modal_dismissed');
+    if (blocked) return;
+    if (readStored(NEVER_KEY) || isSnoozed(DISMISSED_AT_KEY)) return;
 
-    if (!isDismissed) {
-      const timer = setTimeout(() => setOpen(true), 1500);
-      return () => clearTimeout(timer);
-    }
-  }, []);
+    // Count from the first eligible page, not from the latest navigation.
+    startedAt.current ??= Date.now();
+    const remaining = DELAY_MS - (Date.now() - startedAt.current);
+    const timer = setTimeout(
+      () => {
+        if (claimPopupSlot()) setOpen(true);
+      },
+      Math.max(0, remaining),
+    );
+    return () => clearTimeout(timer);
+  }, [blocked]);
 
-  const handleClose = (close_foerever = false) => {
+  const handleClose = (forever = false) => {
     setOpen(false);
-    if (close_foerever) {
-      // Prevents the modal from showing up for 7 days
-      localStorage.setItem('hiring_modal_dismissed', 'true');
-    }
+    writeStored(DISMISSED_AT_KEY, String(Date.now()));
+    if (forever) writeStored(NEVER_KEY, 'true');
   };
 
   const handleNavigation = () => {
-    handleClose(true);
+    handleClose();
     router.push('/contact?form_id=hiring_inquiry');
   };
 
   return (
     <Dialog
-      open={open}
-      onClose={() => handleClose(false)}
+      open={open && !blocked}
+      onClose={() => handleClose()}
       TransitionComponent={Fade}
       transitionDuration={500}
       PaperProps={{
@@ -58,14 +109,23 @@ export default function HiringModal() {
       }}
     >
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', pr: 1, pt: 1 }}>
-        <IconButton onClick={() => handleClose(false)} size="small">
+        <IconButton
+          onClick={() => handleClose()}
+          size="small"
+          aria-label="Close"
+        >
           <CloseIcon fontSize="small" />
         </IconButton>
       </Box>
 
       <DialogTitle sx={{ textAlign: 'center', pt: 0 }}>
         <WorkOutlineIcon color="primary" sx={{ fontSize: 40, mb: 1 }} />
-        <Typography variant="h5" fontWeight="800">
+        <Typography
+          variant="h5"
+          component="span"
+          display="block"
+          fontWeight="800"
+        >
           Open to Opportunities
         </Typography>
       </DialogTitle>

@@ -1,51 +1,36 @@
-'use client';
-
 import IntroSection from '@/components/sections/intro/IntroSection';
-import { useState } from 'react';
-import {
-  Snackbar,
-  Alert,
-  Button,
-  useTheme,
-  useMediaQuery,
-} from '@mui/material';
+import { JOB_TITLE, SITE_NAME, SITE_URL, pageMetadata } from '@/lib/seo';
+
+export const metadata = pageMetadata({ path: '/' });
+
+const personJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  name: SITE_NAME,
+  url: SITE_URL,
+  jobTitle: JOB_TITLE,
+  alumniOf: {
+    '@type': 'CollegeOrUniversity',
+    name: 'National and Kapodistrian University of Athens',
+  },
+  sameAs: [
+    'https://github.com/nikolasil',
+    'https://linkedin.com/in/nikolasiliopoulos',
+    'https://stackoverflow.com/users/13285897',
+    'https://kaggle.com/nikolasil2000',
+  ],
+};
 
 export default function IntroPage() {
-  const theme = useTheme();
-  // Detects if the screen is NOT mobile (md and up)
-  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-  
-  const [open, setOpen] = useState(isMobile);
-
-  const handleClose = () => {
-    setOpen(false);
-  };
-
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(personJsonLd).replace(/</g, '\\u003c'),
+        }}
+      />
       <IntroSection />
-      <Snackbar
-        open={open}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        // Use a longer duration so they have time to read
-        autoHideDuration={10000}
-        onClose={handleClose}
-      >
-        <Alert
-          onClose={handleClose}
-          severity="info"
-          variant="filled"
-          action={
-            <Button color="inherit" size="small" onClick={handleClose}>
-              DISMISS
-            </Button>
-          }
-          sx={{ width: '100%', boxShadow: 3 }}
-        >
-          <strong>Mobile Mode Detected:</strong>
-          Note that some features may be limited on smaller screens.
-        </Alert>
-      </Snackbar>
     </>
   );
 }

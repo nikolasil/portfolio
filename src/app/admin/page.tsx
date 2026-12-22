@@ -12,6 +12,7 @@ import {
   TableHead,
   TableRow,
   IconButton,
+  ButtonBase,
   TextField,
   Box,
   Chip,
@@ -39,27 +40,27 @@ import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import FolderOpenIcon from '@mui/icons-material/FolderOpen';
 
 const EMOJIS = [
-  '🔥',
-  '💻',
-  '🎨',
-  '✨',
-  '🤘',
-  '🚀',
-  '🍕',
-  '❤️',
-  '💡',
-  '⚡',
-  '🧠',
-  '👾',
+  { value: '🔥', name: 'Fire' },
+  { value: '💻', name: 'Laptop' },
+  { value: '🎨', name: 'Palette' },
+  { value: '✨', name: 'Sparkles' },
+  { value: '🤘', name: 'Rock on' },
+  { value: '🚀', name: 'Rocket' },
+  { value: '🍕', name: 'Pizza' },
+  { value: '❤️', name: 'Heart' },
+  { value: '💡', name: 'Light bulb' },
+  { value: '⚡', name: 'Lightning' },
+  { value: '🧠', name: 'Brain' },
+  { value: '👾', name: 'Alien monster' },
 ];
 const COLORS = [
-  '#FF4D4D',
-  '#FF9F43',
-  '#FECA57',
-  '#1DD1A1',
-  '#48DBFB',
-  '#5F27CD',
-  '#F368E0',
+  { value: '#FF4D4D', name: 'Red' },
+  { value: '#FF9F43', name: 'Orange' },
+  { value: '#FECA57', name: 'Yellow' },
+  { value: '#1DD1A1', name: 'Green' },
+  { value: '#48DBFB', name: 'Blue' },
+  { value: '#5F27CD', name: 'Purple' },
+  { value: '#F368E0', name: 'Pink' },
 ];
 
 interface WallEntry {
@@ -86,7 +87,8 @@ export default function AdminWall() {
   const [openAuth, setOpenAuth] = useState(true);
   const [secret, setSecret] = useState('');
   const [tempSecret, setTempSecret] = useState('');
-  const [authError, setAuthError] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const [actionError, setActionError] = useState('');
   const [loadingAuth, setLoadingAuth] = useState(false);
 
   // Data & Pagination State
@@ -104,6 +106,35 @@ export default function AdminWall() {
   const [editEmoji, setEditEmoji] = useState('');
   const [editColor, setEditColor] = useState('');
 
+  const errorMessage = async (res: Response, fallback: string) => {
+    const data = await res.json().catch(() => null);
+    return typeof data?.error === 'string' ? data.error : fallback;
+  };
+
+  // Sends a change and reports whether it worked.
+  const sendChange = async (
+    method: 'PATCH' | 'DELETE',
+    body: object,
+    failure: string,
+  ) => {
+    setActionError('');
+    try {
+      const res = await fetch('/api/admin/wall', {
+        method,
+        headers: {
+          'x-admin-secret': secret,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) return true;
+      setActionError(`${failure} ${await errorMessage(res, '')}`.trim());
+    } catch {
+      setActionError(`${failure} Connection error.`);
+    }
+    return false;
+  };
+
   const fetchAll = async (
     targetPage: number = page,
     targetLimit: number = rowsPerPage,
@@ -113,7 +144,7 @@ export default function AdminWall() {
     if (!activeSecret) return false;
 
     setLoading(true);
-    setAuthError(false);
+    setAuthError('');
 
     try {
       const res = await fetch(
@@ -123,22 +154,25 @@ export default function AdminWall() {
         },
       );
 
-      if (res.status === 401) {
-        setAuthError(true);
-        setLoading(false);
-        return false;
-      }
-
       if (res.ok) {
         const data = await res.json();
         setEntries(data.entries);
         setStats(data.stats);
-        setTotalCount(data.pagination?.total || data.entries.length);
+        setTotalCount(data.pagination?.total ?? data.entries.length);
         setLoading(false);
         return true;
       }
+
+      const message =
+        res.status === 401
+          ? 'Invalid secret key.'
+          : await errorMessage(res, 'Failed to load the wall.');
+      if (openAuth) setAuthError(message);
+      else setActionError(message);
     } catch (error) {
       console.error('Failed to fetch wall data:', error);
+      if (openAuth) setAuthError('Connection error.');
+      else setActionError('Connection error. Could not load the wall.');
     }
 
     setLoading(false);
@@ -172,12 +206,10 @@ export default function AdminWall() {
 
   const deleteFullFile = async (fileName: string) => {
     if (!confirm(`Permanently delete ${fileName} and ALL its entries?`)) return;
-    const res = await fetch('/api/admin/wall', {
-      method: 'DELETE',
-      headers: { 'x-admin-secret': secret, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fileName }),
-    });
-    if (res.ok) fetchAll(0, rowsPerPage);
+    if (await sendChange('DELETE', { fileName }, 'Could not delete the file.')) {
+      setPage(0);
+      fetchAll(0, rowsPerPage);
+    }
   };
 
   const handleEditInit = (entry: WallEntry) => {
@@ -185,22 +217,22 @@ export default function AdminWall() {
     setEditName(entry.name);
     setEditMessage(entry.message);
     setEditEmoji(entry.emoji);
-    setEditColor(entry.color || COLORS[4]);
+    setEditColor(entry.color || COLORS[4].value);
   };
 
   const handleSave = async (id: string) => {
-    const res = await fetch('/api/admin/wall', {
-      method: 'PATCH',
-      headers: { 'x-admin-secret': secret, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const saved = await sendChange(
+      'PATCH',
+      {
         id,
         name: editName,
         message: editMessage,
         emoji: editEmoji,
         color: editColor,
-      }),
-    });
-    if (res.ok) {
+      },
+      'Could not save the entry.',
+    );
+    if (saved) {
       setEditingId(null);
       fetchAll();
     }
@@ -208,12 +240,9 @@ export default function AdminWall() {
 
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this entry?')) return;
-    const res = await fetch('/api/admin/wall', {
-      method: 'DELETE',
-      headers: { 'x-admin-secret': secret, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id }),
-    });
-    if (res.ok) fetchAll();
+    if (await sendChange('DELETE', { id }, 'Could not delete the entry.')) {
+      fetchAll();
+    }
   };
 
   return (
@@ -228,7 +257,7 @@ export default function AdminWall() {
           </DialogContentText>
           {authError && (
             <Alert severity="error" sx={{ mb: 2 }}>
-              Invalid secret key.
+              {authError}
             </Alert>
           )}
           <TextField
@@ -238,11 +267,11 @@ export default function AdminWall() {
             type="password"
             fullWidth
             variant="outlined"
-            error={authError}
+            error={!!authError}
             value={tempSecret}
             onChange={(e) => {
               setTempSecret(e.target.value);
-              if (authError) setAuthError(false);
+              if (authError) setAuthError('');
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') handleUnlock();
@@ -287,6 +316,21 @@ export default function AdminWall() {
           </Button>
         )}
       </Stack>
+
+      {actionError && (
+        <Alert
+          severity="error"
+          onClose={() => setActionError('')}
+          sx={{
+            position: 'sticky',
+            top: 16,
+            zIndex: 2,
+            mb: 3,
+          }}
+        >
+          {actionError}
+        </Alert>
+      )}
 
       {stats && (
         <>
@@ -366,6 +410,7 @@ export default function AdminWall() {
                   </Box>
                   <IconButton
                     color="error"
+                    aria-label={`Delete file ${file.name}`}
                     onClick={() => deleteFullFile(file.name)}
                   >
                     <DeleteIcon />
@@ -412,29 +457,38 @@ export default function AdminWall() {
                                 flexWrap="wrap"
                               >
                                 {EMOJIS.map((e) => (
-                                  <Box
-                                    key={e}
-                                    onClick={() => setEditEmoji(e)}
+                                  <ButtonBase
+                                    key={e.value}
+                                    aria-label={e.name}
+                                    aria-pressed={editEmoji === e.value}
+                                    focusRipple
+                                    onClick={() => setEditEmoji(e.value)}
                                     sx={{
-                                      cursor: 'pointer',
                                       fontSize: '1.2rem',
                                       p: 0.5,
                                       border: '2px solid',
                                       borderColor:
-                                        editEmoji === e
+                                        editEmoji === e.value
                                           ? 'primary.main'
                                           : 'transparent',
                                       borderRadius: 1,
+                                      '&.Mui-focusVisible': {
+                                        outline: '2px solid',
+                                        outlineColor: 'primary.main',
+                                      },
                                     }}
                                   >
-                                    {e}
-                                  </Box>
+                                    {e.value}
+                                  </ButtonBase>
                                 ))}
                               </Stack>
                               <TextField
                                 size="small"
                                 fullWidth
                                 value={editName}
+                                slotProps={{
+                                  htmlInput: { 'aria-label': 'Name' },
+                                }}
                                 onChange={(e) => setEditName(e.target.value)}
                               />
                             </Stack>
@@ -475,23 +529,34 @@ export default function AdminWall() {
                               rows={2}
                               size="small"
                               value={editMessage}
+                              slotProps={{
+                                htmlInput: { 'aria-label': 'Message' },
+                              }}
                               onChange={(e) => setEditMessage(e.target.value)}
                             />
                             <Stack direction="row" spacing={1}>
                               {COLORS.map((c) => (
-                                <Box
-                                  key={c}
-                                  onClick={() => setEditColor(c)}
+                                <ButtonBase
+                                  key={c.value}
+                                  aria-label={c.name}
+                                  aria-pressed={editColor === c.value}
+                                  focusRipple
+                                  onClick={() => setEditColor(c.value)}
                                   sx={{
-                                    width: 20,
-                                    height: 20,
+                                    width: 24,
+                                    height: 24,
                                     borderRadius: '50%',
-                                    bgcolor: c,
-                                    cursor: 'pointer',
-                                    border:
-                                      editColor === c
-                                        ? '2px solid #000'
-                                        : 'none',
+                                    bgcolor: c.value,
+                                    border: '2px solid',
+                                    borderColor:
+                                      editColor === c.value
+                                        ? 'text.primary'
+                                        : 'transparent',
+                                    '&.Mui-focusVisible': {
+                                      outline: '2px solid',
+                                      outlineColor: 'primary.main',
+                                      outlineOffset: 2,
+                                    },
                                   }}
                                 />
                               ))}
@@ -549,21 +614,29 @@ export default function AdminWall() {
                           <>
                             <IconButton
                               color="success"
+                              aria-label="Save entry"
                               onClick={() => handleSave(entry.id)}
                             >
                               <SaveIcon />
                             </IconButton>
-                            <IconButton onClick={() => setEditingId(null)}>
+                            <IconButton
+                              aria-label="Cancel editing"
+                              onClick={() => setEditingId(null)}
+                            >
                               <CloseIcon />
                             </IconButton>
                           </>
                         ) : (
                           <>
-                            <IconButton onClick={() => handleEditInit(entry)}>
+                            <IconButton
+                              aria-label={`Edit entry by ${entry.name}`}
+                              onClick={() => handleEditInit(entry)}
+                            >
                               <EditIcon fontSize="small" />
                             </IconButton>
                             <IconButton
                               color="error"
+                              aria-label={`Delete entry by ${entry.name}`}
                               onClick={() => handleDelete(entry.id)}
                             >
                               <DeleteIcon fontSize="small" />

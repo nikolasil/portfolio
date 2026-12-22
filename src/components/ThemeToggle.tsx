@@ -10,7 +10,15 @@ const ThemeToggle = () => {
   const { toggleColorMode } = useColorMode();
 
   return (
-    <IconButton onClick={toggleColorMode} color="inherit">
+    <IconButton
+      onClick={toggleColorMode}
+      color="inherit"
+      aria-label={
+        theme.palette.mode === 'dark'
+          ? 'Switch to light theme'
+          : 'Switch to dark theme'
+      }
+    >
       {theme.palette.mode === 'dark' ? <Brightness7 /> : <Brightness4 />}
     </IconButton>
   );

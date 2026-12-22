@@ -1,4 +1,6 @@
-import React from 'react';
+'use client';
+
+import React, { useSyncExternalStore } from 'react';
 import {
   Box,
   Typography,
@@ -23,21 +25,29 @@ const waveAnimation = keyframes`
   100% { transform: rotate(0deg) }
 `;
 
-const IntroSection = () => {
-  const calculateAge = (birthDate: string): number => {
-    const today = new Date();
-    const birth = new Date(birthDate);
-    let age = today.getFullYear() - birth.getFullYear();
-    const monthDiff = today.getMonth() - birth.getMonth();
-    if (
-      monthDiff < 0 ||
-      (monthDiff === 0 && today.getDate() < birth.getDate())
-    ) {
-      age--;
-    }
-    return age;
-  };
+const calculateAge = (birthDate: string): number => {
+  const today = new Date();
+  const birth = new Date(birthDate);
+  let age = today.getFullYear() - birth.getFullYear();
+  const monthDiff = today.getMonth() - birth.getMonth();
+  if (
+    monthDiff < 0 ||
+    (monthDiff === 0 && today.getDate() < birth.getDate())
+  ) {
+    age--;
+  }
+  return age;
+};
 
+const noopSubscribe = () => () => {};
+
+const IntroSection = () => {
+  // False on the server and during hydration, true afterwards.
+  const hydrated = useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
   const myAge = calculateAge('2000-11-28');
 
   return (
@@ -66,6 +76,7 @@ const IntroSection = () => {
           {/* Greeting */}
           <Typography
             variant="h5"
+            component="p"
             sx={{
               fontWeight: 500,
               display: 'flex',
@@ -81,6 +92,9 @@ const IntroSection = () => {
               sx={{
                 display: 'inline-block',
                 animation: `${waveAnimation} 2.5s infinite`,
+                '@media (prefers-reduced-motion: reduce)': {
+                  animation: 'none',
+                },
                 transformOrigin: '70% 70%',
                 fontSize: '1rem',
               }}
@@ -93,24 +107,30 @@ const IntroSection = () => {
           {/* Name with Gradient */}
           <Typography
             variant="h2"
+            component="h1"
             sx={{
               fontWeight: 800,
               letterSpacing: '-0.02em',
               mb: 1,
               fontSize: { xs: '1.5rem', md: '3rem' },
               background: (theme) =>
-                `linear-gradient(45deg, ${theme.palette.primary.main}, ${theme.palette.primary.light})`,
+                `linear-gradient(45deg, ${theme.palette.primary.main}, ${
+                  theme.palette.mode === 'light'
+                    ? theme.palette.primary.dark
+                    : theme.palette.primary.light
+                })`,
               WebkitBackgroundClip: 'text',
               WebkitTextFillColor: 'transparent',
             }}
           >
-            Nikolas Eliopoulos
+            Nikolas Iliopoulos
           </Typography>
 
           {/* Typing Effect */}
-          <Box sx={{ height: 40, mb: 3 }}>
+          <Box sx={{ minHeight: 40, mb: 3 }}>
             <Typography
               variant="h4"
+              component="p"
               sx={{
                 fontWeight: 400,
                 color: 'text.primary',
@@ -121,6 +141,7 @@ const IntroSection = () => {
             </Typography>
             <Typography
               variant="h4"
+              component="p"
               sx={{
                 fontWeight: 400,
                 color: 'text.primary',
@@ -142,7 +163,13 @@ const IntroSection = () => {
               mb: 5,
             }}
           >
-            A <strong>{myAge}-year-old</strong> software engineer based in{' '}
+            A{' '}
+            {/* Server text may be a birthday behind: keep it while hydrating,
+                then remount with the current age. */}
+            <strong key={hydrated ? 'client' : 'server'} suppressHydrationWarning>
+              {`${myAge}-year-old`}
+            </strong>{' '}
+            software engineer based in{' '}
             <strong>NYC</strong> with over <strong>4 years</strong> of
             professional experience both in backend and frontend. I hold a
             Bachelor&apos;s degree in Computer Science and a passion for clean
@@ -181,6 +208,8 @@ const IntroSection = () => {
               variant="outlined"
               href="/resume/Nikolas Iliopoulos.pdf"
               target="_blank"
+              rel="noopener"
+              aria-label="Resume (opens in new tab)"
               startIcon={<FileDownload />}
               sx={{
                 borderRadius: '12px',

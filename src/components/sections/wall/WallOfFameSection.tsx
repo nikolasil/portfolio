@@ -1,6 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, {
+  useState,
+  useEffect,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
 import {
   Box,
   Typography,
@@ -17,6 +22,8 @@ import {
   Snackbar,
   Alert,
   LinearProgress,
+  ButtonBase,
+  useMediaQuery,
   Accordion,
   AccordionSummary,
   AccordionDetails,
@@ -43,6 +50,20 @@ const EMOJIS = [
   '🧠',
   '👾',
 ];
+const EMOJI_NAMES = [
+  'Fire',
+  'Laptop',
+  'Artist palette',
+  'Sparkles',
+  'Rock on',
+  'Rocket',
+  'Pizza',
+  'Heart',
+  'Light bulb',
+  'Lightning',
+  'Brain',
+  'Alien monster',
+];
 const COLORS = [
   '#FF4D4D', // Red
   '#FF9F43', // Orange
@@ -52,6 +73,16 @@ const COLORS = [
   '#5F27CD', // Purple
   '#F368E0', // Pink
 ];
+const COLOR_NAMES = [
+  'Red',
+  'Orange',
+  'Yellow',
+  'Green',
+  'Light blue',
+  'Purple',
+  'Pink',
+];
+const FALLBACK_COLOR = '#61dafb';
 
 interface Entry {
   id: string;
@@ -60,8 +91,36 @@ interface Entry {
   emoji: string;
   color: string;
   timestamp: number;
-  ip: string;
 }
+
+// Stored entries are not trusted: a bad field must never crash the page
+const toEntry = (raw: unknown, idx: number): Entry | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const { id, name, message, emoji, color, timestamp } = raw as Record<
+    string,
+    unknown
+  >;
+  return {
+    id: typeof id === 'string' && id ? id : `entry-${idx}`,
+    name: typeof name === 'string' ? name : 'Anonymous',
+    message: typeof message === 'string' ? message : '',
+    emoji: typeof emoji === 'string' ? emoji : '🔥',
+    color:
+      typeof color === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color)
+        ? color
+        : FALLBACK_COLOR,
+    timestamp: typeof timestamp === 'number' ? timestamp : 0,
+  };
+};
+
+const fieldLabelSx = {
+  ml: 1,
+  mb: 1,
+  display: 'block',
+  color: 'text.secondary',
+};
+
+const subscribeNoop = () => () => {};
 
 const getRotation = (id: string) => {
   if (!id) return 0;
@@ -72,16 +131,23 @@ const getRotation = (id: string) => {
 const WallOfFameSection = () => {
   const theme = useTheme();
   const scrollAnchorRef = useRef<HTMLDivElement>(null);
-  const isFirstRender = useRef(true);
-  
+
   const [entries, setEntries] = useState<Entry[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [name, setName] = useState('');
   const [message, setMessage] = useState('');
   const [selectedEmoji, setSelectedEmoji] = useState('🔥');
   const [selectedColor, setSelectedColor] = useState(COLORS[5]);
-  const [mounted, setMounted] = useState(false);
+  // false during server rendering and hydration, true afterwards
+  const mounted = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const [accordionExpanded, setAccordionExpanded] = useState(false);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -97,102 +163,119 @@ const WallOfFameSection = () => {
   };
 
   useEffect(() => {
-    if (cooldownSeconds > 0) {
-      const timer = setTimeout(
-        () => setCooldownSeconds(cooldownSeconds - 1),
-        1000,
-      );
-      return () => clearTimeout(timer);
-    } else {
-      setInitialCooldown(0);
-    }
+    if (cooldownSeconds <= 0) return;
+    const timer = setTimeout(
+      () => setCooldownSeconds(cooldownSeconds - 1),
+      1000,
+    );
+    return () => clearTimeout(timer);
   }, [cooldownSeconds]);
 
-  const fetchEntries = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch('/api/wall');
-      const data = await res.json();
-      setEntries(Array.isArray(data) ? data : []);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    setMounted(true);
-    fetchEntries();
-  }, []);
+    let cancelled = false;
 
-  useEffect(() => {
-    // 1. Check if we have data and are mounted
-    if (entries.length > 0 && mounted) {
-      // 2. If it's the first time this effect runs, skip the scroll
-      if (isFirstRender.current) {
-        isFirstRender.current = false;
-        return;
-      }
-
-      // 3. Perform smooth scroll for subsequent updates
-      scrollAnchorRef.current?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'start',
+    fetch('/api/wall')
+      .then(async (res) => {
+        const data: unknown = await res.json();
+        if (!res.ok || !Array.isArray(data)) throw new Error('Bad response');
+        if (cancelled) return;
+        const loaded = data.map(toEntry).filter((e) => e !== null);
+        // Keep anything posted while the list was still loading
+        setEntries((prev) => [
+          ...prev.filter((p) => !loaded.some((l) => l.id === p.id)),
+          ...loaded,
+        ]);
+      })
+      .catch((e) => {
+        console.error(e);
+        if (!cancelled) setLoadError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
       });
-    }
-  }, [mounted, entries]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
+  const retryLoad = () => {
+    setLoading(true);
+    setLoadError(false);
+    setReloadKey((key) => key + 1);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name || !message || cooldownSeconds > 0) return;
+    const trimmedName = name.trim();
+    const trimmedMessage = message.trim();
+    if (!trimmedName || !trimmedMessage || submitting || cooldownSeconds > 0)
+      return;
     setSubmitting(true);
+    setErrorMsg(null);
 
-    const newEntryStub = {
-      name,
-      message,
+    const post = {
+      name: trimmedName,
+      message: trimmedMessage,
       emoji: selectedEmoji,
       color: selectedColor,
-      timestamp: Date.now(),
-      id: `tmp_${Date.now()}`,
-      ip: '127.0.0.1',
     };
+    const tmpId = `tmp_${Date.now()}`;
+    setEntries((prev) => [
+      { ...post, id: tmpId, timestamp: Date.now() },
+      ...prev,
+    ]);
+    const rollBack = () =>
+      setEntries((prev) => prev.filter((entry) => entry.id !== tmpId));
 
     try {
       const res = await fetch('/api/wall', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name,
-          message,
-          emoji: selectedEmoji,
-          color: selectedColor,
-        }),
+        body: JSON.stringify(post),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
 
-      if (res.status === 429) {
-        const secondsMatch = data.error.match(/(\d+)/);
-        const seconds = secondsMatch ? parseInt(secondsMatch[0]) : 5;
-        setCooldownSeconds(seconds);
-        setInitialCooldown(seconds);
-        setErrorMsg(data.error);
-      } else if (!res.ok) {
-        setErrorMsg(data.error || 'Failed to post message.');
-      } else {
-        setEntries((prev) => [data.entry || newEntryStub, ...prev]);
-        setName('');
-        setMessage('');
-        setAccordionExpanded(false);
-        setSuccessMsg('Thank you for adding a post to the wall!');
+      if (!res.ok) {
+        rollBack();
+        const error =
+          typeof data?.error === 'string'
+            ? data.error
+            : 'Failed to post message.';
+        if (res.status === 429) {
+          const secondsMatch = error.match(/(\d+)/);
+          const seconds = secondsMatch ? parseInt(secondsMatch[0], 10) : 5;
+          setCooldownSeconds(seconds);
+          setInitialCooldown(seconds);
+        }
+        setErrorMsg(error);
+        return;
       }
+
+      const saved = toEntry(data, 0);
+      if (saved) {
+        setEntries((prev) =>
+          prev.map((entry) => (entry.id === tmpId ? saved : entry)),
+        );
+      }
+      setName('');
+      setMessage('');
+      setAccordionExpanded(false);
+      setSuccessMsg('Thank you for adding a post to the wall!');
+      scrollAnchorRef.current?.scrollIntoView({
+        behavior: reduceMotion ? 'auto' : 'smooth',
+        block: 'start',
+      });
     } catch {
-      setErrorMsg('Connection error. Is the server running?');
+      rollBack();
+      setErrorMsg('Connection error. Please try again.');
     } finally {
       setSubmitting(false);
     }
   };
+
+  const buttonTextColor = selectedColor === '#5F27CD' ? '#fff' : '#000';
 
   return (
     <Box
@@ -223,6 +306,7 @@ const WallOfFameSection = () => {
             <RocketLaunchIcon sx={{ fontSize: '2rem' }} color="primary" />
             <Typography
               variant="h3"
+              component="h1"
               fontWeight="900"
               letterSpacing="-0.02em"
               fontSize="2rem"
@@ -292,19 +376,19 @@ const WallOfFameSection = () => {
                 <Stack direction={{ xs: 'column', md: 'row' }} spacing={3}>
                   <Box sx={{ flex: 1 }}>
                     <Typography
+                      component="label"
+                      htmlFor="wall-name"
                       variant="caption"
                       fontWeight="bold"
-                      sx={{
-                        ml: 1,
-                        mb: 1,
-                        display: 'block',
-                        color: 'text.secondary',
-                      }}
+                      sx={fieldLabelSx}
                     >
                       YOUR NAME
                     </Typography>
                     <TextField
+                      id="wall-name"
                       placeholder="Captain Anonymous"
+                      autoComplete="name"
+                      slotProps={{ htmlInput: { maxLength: 25 } }}
                       fullWidth
                       value={name}
                       onChange={(e) => setName(e.target.value)}
@@ -322,16 +406,13 @@ const WallOfFameSection = () => {
                     <Typography
                       variant="caption"
                       fontWeight="bold"
-                      sx={{
-                        ml: 1,
-                        mb: 1,
-                        display: 'block',
-                        color: 'text.secondary',
-                      }}
+                      sx={fieldLabelSx}
                     >
                       PICK A COLOR
                     </Typography>
                     <Box
+                      role="group"
+                      aria-label="Pick a color"
                       sx={{
                         p: 1.5,
                         borderRadius: 3,
@@ -344,19 +425,17 @@ const WallOfFameSection = () => {
                         flexWrap: 'wrap',
                       }}
                     >
-                      {COLORS.map((col) => (
-                        <Box
+                      {COLORS.map((col, i) => (
+                        <ButtonBase
                           key={col}
                           onClick={() => setSelectedColor(col)}
+                          aria-label={COLOR_NAMES[i]}
+                          aria-pressed={selectedColor === col}
                           sx={{
                             width: 24,
                             height: 24,
                             borderRadius: '50%',
                             bgcolor: col,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
                             transition: 'transform 0.2s',
                             transform:
                               selectedColor === col ? 'scale(1.2)' : 'scale(1)',
@@ -368,6 +447,10 @@ const WallOfFameSection = () => {
                               selectedColor === col
                                 ? '2px solid white'
                                 : 'none',
+                            '&.Mui-focusVisible': {
+                              outline: `2px solid ${theme.palette.text.primary}`,
+                              outlineOffset: 2,
+                            },
                           }}
                         >
                           {selectedColor === col && (
@@ -380,7 +463,7 @@ const WallOfFameSection = () => {
                               }}
                             />
                           )}
-                        </Box>
+                        </ButtonBase>
                       ))}
                     </Box>
                   </Box>
@@ -400,6 +483,8 @@ const WallOfFameSection = () => {
                     VIBE CHECK
                   </Typography>
                   <Box
+                    role="group"
+                    aria-label="Vibe check"
                     sx={{
                       p: 2,
                       borderRadius: 3,
@@ -410,9 +495,11 @@ const WallOfFameSection = () => {
                       gap: 1,
                     }}
                   >
-                    {EMOJIS.map((emo) => (
+                    {EMOJIS.map((emo, i) => (
                       <Button
                         key={emo}
+                        aria-label={EMOJI_NAMES[i]}
+                        aria-pressed={selectedEmoji === emo}
                         onClick={() => setSelectedEmoji(emo)}
                         sx={{
                           minWidth: 40,
@@ -448,19 +535,18 @@ const WallOfFameSection = () => {
 
                 <Box>
                   <Typography
+                    component="label"
+                    htmlFor="wall-message"
                     variant="caption"
                     fontWeight="bold"
-                    sx={{
-                      ml: 1,
-                      mb: 1,
-                      display: 'block',
-                      color: 'text.secondary',
-                    }}
+                    sx={fieldLabelSx}
                   >
                     YOUR MESSAGE
                   </Typography>
                   <TextField
+                    id="wall-message"
                     placeholder="Share something awesome..."
+                    slotProps={{ htmlInput: { maxLength: 280 } }}
                     multiline
                     rows={3}
                     fullWidth
@@ -481,7 +567,10 @@ const WallOfFameSection = () => {
                     variant="contained"
                     size="large"
                     disabled={
-                      submitting || !name || !message || cooldownSeconds > 0
+                      submitting ||
+                      !name.trim() ||
+                      !message.trim() ||
+                      cooldownSeconds > 0
                     }
                     endIcon={
                       submitting ? (
@@ -504,6 +593,7 @@ const WallOfFameSection = () => {
                         cooldownSeconds > 0
                           ? theme.palette.action.disabledBackground
                           : selectedColor,
+                      color: buttonTextColor,
                       '&:hover': {
                         bgcolor: selectedColor,
                         filter: 'brightness(0.9)',
@@ -542,14 +632,35 @@ const WallOfFameSection = () => {
 
         <div ref={scrollAnchorRef} />
 
+        {loadError && (
+          <Alert
+            severity="error"
+            sx={{ mb: 4, borderRadius: 3 }}
+            action={
+              <Button color="inherit" size="small" onClick={retryLoad}>
+                Retry
+              </Button>
+            }
+          >
+            Couldn&apos;t load the wall.
+          </Alert>
+        )}
+
         {loading ? (
           <Stack alignItems="center" py={10}>
             <CircularProgress
               thickness={5}
               size={60}
               sx={{ color: theme.palette.text.secondary }}
+              aria-label="Loading posts"
             />
           </Stack>
+        ) : entries.length === 0 ? (
+          !loadError && (
+            <Typography textAlign="center" color="text.secondary" py={6}>
+              Be the first to post
+            </Typography>
+          )
         ) : (
           <Box
             sx={{
@@ -559,10 +670,14 @@ const WallOfFameSection = () => {
           >
             {entries.map((entry, idx) => {
               // Determine rotation once based on ID
-              const rotation = getRotation(entry.id || idx.toString());
+              const rotation = getRotation(entry.id);
 
               return (
-                <Grow in key={entry.id || idx} timeout={idx * 100 + 200}>
+                <Grow
+                  in
+                  key={entry.id}
+                  timeout={reduceMotion ? 0 : Math.min(idx, 8) * 100 + 200}
+                >
                   <Box
                     sx={{
                       breakInside: 'avoid',
@@ -608,7 +723,7 @@ const WallOfFameSection = () => {
                         '&:hover': {
                           transform: `scale(1.03) rotate(0deg)`,
                           zIndex: 10,
-                          boxShadow: `0 20px 40px -10px ${alpha(entry.color || '#000', 0.3)}`,
+                          boxShadow: `0 20px 40px -10px ${alpha(entry.color, 0.3)}`,
                           '& .quote-icon': {
                             transform: 'scale(1.2) rotate(-10deg)',
                             opacity: 0.15,
@@ -649,7 +764,7 @@ const WallOfFameSection = () => {
                             border: `2px solid ${alpha(entry.color, 0.3)}`,
                           }}
                         >
-                          {entry.name?.[0]?.toUpperCase()}
+                          {Array.from(entry.name)[0]?.toUpperCase()}
                         </Avatar>
                         <Box sx={{ pt: 0.5 }}>
                           <Typography
@@ -734,7 +849,13 @@ const WallOfFameSection = () => {
           severity="success"
           variant="filled"
           onClose={() => setSuccessMsg(null)}
-          sx={{ borderRadius: 3, width: '100%', bgcolor: '#1DD1A1' }}
+          sx={{
+            borderRadius: 3,
+            width: '100%',
+            bgcolor: '#1DD1A1',
+            color: '#000',
+            '& .MuiAlert-icon, & .MuiAlert-action': { color: '#000' },
+          }}
         >
           {successMsg}
         </Alert>

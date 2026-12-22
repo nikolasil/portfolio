@@ -10,6 +10,8 @@ import {
   Divider,
   Typography,
   IconButton,
+  alpha,
+  useTheme,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import Link from 'next/link';
@@ -29,6 +31,8 @@ interface MobileDrawerProps {
 
 const MobileDrawer = ({ open, onClose, items }: MobileDrawerProps) => {
   const pathname = usePathname();
+  const theme = useTheme();
+  const selectedBg = alpha(theme.palette.primary.main, 0.08);
 
   return (
     <Drawer
@@ -64,44 +68,47 @@ const MobileDrawer = ({ open, onClose, items }: MobileDrawerProps) => {
       <Divider />
 
       {/* Navigation List */}
-      <List sx={{ flexGrow: 1, pt: 1 }}>
-        {items.map((page) => {
-          const isActive = pathname === page.navLink;
+      <Box component="nav" aria-label="Main" sx={{ flexGrow: 1 }}>
+        <List sx={{ pt: 1 }}>
+          {items.map((page) => {
+            const isActive = pathname === page.navLink;
 
-          return (
-            <ListItem key={page.text} disablePadding>
-              <ListItemButton
-                component={Link}
-                href={page.navLink}
-                onClick={onClose}
-                selected={isActive}
-                sx={{
-                  py: 1.5,
-                  px: 3,
-                  borderLeft: '4px solid',
-                  borderColor: isActive ? 'primary.main' : 'transparent',
-                  // Styling for the active/selected state
-                  '&.Mui-selected': {
-                    bgcolor: 'primary.lighter', // Use custom theme color or alpha(primary.main, 0.08)
-                    color: 'primary.main',
-                    '&:hover': {
-                      bgcolor: 'primary.lighter',
+            return (
+              <ListItem key={page.text} disablePadding>
+                <ListItemButton
+                  component={Link}
+                  href={page.navLink}
+                  onClick={onClose}
+                  selected={isActive}
+                  aria-current={isActive ? 'page' : undefined}
+                  sx={{
+                    py: 1.5,
+                    px: 3,
+                    borderLeft: '4px solid',
+                    borderColor: isActive ? 'primary.main' : 'transparent',
+                    // Styling for the active/selected state
+                    '&.Mui-selected': {
+                      bgcolor: selectedBg,
+                      color: 'primary.main',
+                      '&:hover': {
+                        bgcolor: selectedBg,
+                      },
                     },
-                  },
-                }}
-              >
-                <ListItemText
-                  primary={page.text}
-                  primaryTypographyProps={{
-                    fontWeight: isActive ? 700 : 500,
-                    fontSize: '1rem',
                   }}
-                />
-              </ListItemButton>
-            </ListItem>
-          );
-        })}
-      </List>
+                >
+                  <ListItemText
+                    primary={page.text}
+                    primaryTypographyProps={{
+                      fontWeight: isActive ? 700 : 500,
+                      fontSize: '1rem',
+                    }}
+                  />
+                </ListItemButton>
+              </ListItem>
+            );
+          })}
+        </List>
+      </Box>
 
       {/* Footer / Bottom Actions */}
       <Box sx={{ p: 3, bgcolor: 'action.hover' }}>
