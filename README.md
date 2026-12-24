@@ -30,8 +30,8 @@ Runtime data is stored in `/app/data`. In production it is a volume mounted from
 
 A push to `main` runs `.github/workflows/build-deploy.yml`:
 
-1. Lint and typecheck, then build and push `nikolasil/portfolio:latest` and `:<short sha>`.
-2. Over SSH, pull the new image, keep the running container as `portfolio-prev`, and start the new one (host port 8080).
+1. Lint and typecheck, then build and push `ghcr.io/nikolasil/portfolio:latest` and `:<short sha>`.
+2. Over SSH, pull the new image (with a GitHub token that expires when the job ends), keep the running container as `portfolio-prev`, and start the new one (host port 8080).
 3. Check that the site responds and `/app/data` is writable. On success, remove the previous container and old images.
 
 ## Rollback
