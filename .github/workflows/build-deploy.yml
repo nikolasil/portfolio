@@ -12,13 +12,16 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE_NAME: nikolasil/portfolio
+  IMAGE_NAME: ghcr.io/nikolasil/portfolio
 
 jobs:
   build-and-push:
     name: 🏗️ Build and Push Docker Image
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
 
     steps:
       - name: Checkout code
@@ -49,11 +52,12 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Log in to Docker Hub
+      - name: Log in to GitHub's registry
         uses: docker/login-action@v4
         with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v7
@@ -72,6 +76,9 @@ jobs:
     runs-on: ubuntu-24.04
     needs: build-and-push
     timeout-minutes: 15
+    # The server gets this token to download the image. It stops working when the job ends.
+    permissions:
+      packages: read
 
     steps:
       - name: Deploy via SSH
@@ -81,19 +88,23 @@ jobs:
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           ADMIN_SECRET: ${{ secrets.ADMIN_SECRET }}
           EC2_USERNAME: ${{ secrets.EC2_USERNAME }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           host: 54.175.189.24
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_PRIVATE_KEY }}
-          envs: IMAGE_NAME,GITHUB_SHA,GMAIL_USER,GMAIL_APP_PASSWORD,ADMIN_SECRET,EC2_USERNAME
+          envs: IMAGE_NAME,GITHUB_SHA,GMAIL_USER,GMAIL_APP_PASSWORD,ADMIN_SECRET,EC2_USERNAME,REGISTRY_USER,REGISTRY_TOKEN
           script: |
             set -euo pipefail
             IMAGE="$IMAGE_NAME:${GITHUB_SHA::7}"; C=portfolio; OLD=portfolio-prev
             exists() { sudo docker container inspect "$1" >/dev/null 2>&1; }
             healthy() { sudo docker exec "$C" wget -q -T 3 -O /dev/null http://127.0.0.1:3000/; }
-            ENV_FILE=$(mktemp); trap 'rm -f "$ENV_FILE"' EXIT
+            ENV_FILE=$(mktemp); LOGIN=$(mktemp -d); trap 'rm -f "$ENV_FILE"; sudo rm -rf "$LOGIN"' EXIT
             printf 'GMAIL_USER=%s\nGMAIL_APP_PASSWORD=%s\nADMIN_SECRET=%s\n' "$GMAIL_USER" "$GMAIL_APP_PASSWORD" "$ADMIN_SECRET" > "$ENV_FILE"
-            sudo docker pull "$IMAGE"
+            # The login lives in a temporary folder, so it does not stay on the server.
+            printf '%s' "$REGISTRY_TOKEN" | sudo docker --config "$LOGIN" login ghcr.io -u "$REGISTRY_USER" --password-stdin
+            sudo docker --config "$LOGIN" pull "$IMAGE"
             # If an earlier run was interrupted, $OLD may be the only good container:
             # it is replaced only by a $C that actually responds.
             if exists "$C"; then
@@ -128,4 +139,7 @@ jobs:
             [ -n "$ok" ] || rollback
             sudo docker exec "$C" sh -c 'test -w /app/data' || rollback
             if exists "$OLD"; then sudo docker rm "$OLD"; fi
-            sudo docker images "$IMAGE_NAME" --format '{{.Repository}}:{{.Tag}}' | { grep -vxF "$IMAGE" || true; } | xargs -r sudo docker rmi || true
+            # Also the older images, which came from Docker Hub.
+            for name in "$IMAGE_NAME" nikolasil/portfolio; do
+              sudo docker images "$name" --format '{{.Repository}}:{{.Tag}}' | { grep -vxF "$IMAGE" || true; } | xargs -r sudo docker rmi || true
+            done
