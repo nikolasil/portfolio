@@ -15,7 +15,7 @@
     "@emotion/styled": "^11.14.1",
     "@mui/icons-material": "^7.3.11",
     "@mui/material": "^7.3.11",
-    "@mui/material-nextjs": "^7.3.10",
+    "@mui/material-nextjs": "^9.6.0",
     "next": "^16.5.3",
     "nodemailer": "^11.1.0",
     "react": "^19.3.1",
