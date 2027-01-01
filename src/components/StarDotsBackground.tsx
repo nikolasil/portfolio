@@ -367,16 +367,19 @@ const StarDotsBackground = React.memo(
                 <Typography
                   variant="subtitle2"
                   component="p"
-                  fontWeight={700}
                   gutterBottom
+                  sx={{
+                    fontWeight: 700
+                  }}
                 >
                   Interactive Stars! ✨
                 </Typography>
                 <Typography
                   variant="caption"
-                  display="block"
-                  sx={{ opacity: 0.8 }}
-                >
+                  sx={{
+                    display: "block",
+                    opacity: 0.8
+                  }}>
                   Use these controls to change star density, gravity modes, or
                   spawn meteors.
                 </Typography>
@@ -439,7 +442,12 @@ const StarDotsBackground = React.memo(
                   border: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.3)'}`,
                 }}
               >
-                <Box display="flex" alignItems="center" gap={0.5}>
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 0.5
+                  }}>
                   <Typography
                     variant="caption"
                     sx={{
@@ -502,7 +510,12 @@ const StarDotsBackground = React.memo(
                   flexItem
                   sx={{ mx: 1, borderColor: 'rgba(150,150,150,0.3)' }}
                 />
-                <Box display="flex" alignItems="center" gap={0.5}>
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 0.5
+                  }}>
                   <Typography
                     variant="caption"
                     sx={{
@@ -550,7 +563,12 @@ const StarDotsBackground = React.memo(
                   flexItem
                   sx={{ mx: 1, borderColor: 'rgba(150,150,150,0.3)' }}
                 />
-                <Box display="flex" alignItems="center" gap={0.5}>
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 0.5
+                  }}>
                   <Typography
                     variant="caption"
                     sx={{

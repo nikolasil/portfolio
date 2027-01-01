@@ -202,13 +202,21 @@ const AboutSection = () => {
       {/* Section Header */}
       <Stack
         direction="row"
-        alignItems="center"
-        justifyContent="center"
         spacing={2}
-        sx={{ mb: 8 }}
-      >
+        sx={{
+          alignItems: "center",
+          justifyContent: "center",
+          mb: 8
+        }}>
         <Person sx={{ fontSize: "2rem" }} color="primary" />
-        <Typography variant="h3" component="h1" fontWeight="900" letterSpacing="-0.02em" fontSize="2rem">
+        <Typography
+          variant="h3"
+          component="h1"
+          sx={{
+            fontWeight: "900",
+            letterSpacing: "-0.02em",
+            fontSize: "2rem"
+          }}>
           About Me
         </Typography>
       </Stack>
@@ -219,11 +227,12 @@ const AboutSection = () => {
           <Typography
             variant="h4"
             component="p"
-            fontWeight="800"
             gutterBottom
-            sx={{ lineHeight: 1.2 }}
-            fontSize="1.3rem"
-          >
+            sx={{
+              fontWeight: "800",
+              fontSize: "1.3rem",
+              lineHeight: 1.2
+            }}>
             Engineering scalable solutions with{' '}
             <Box component="span" sx={{ color: 'primary.main' }}>
               purpose
@@ -233,9 +242,12 @@ const AboutSection = () => {
 
           <Typography
             variant="body1"
-            color="text.secondary"
-            sx={{ mb: 3, fontSize: '1rem', lineHeight: 1.8 }}
-          >
+            sx={{
+              color: "text.secondary",
+              mb: 3,
+              fontSize: '1rem',
+              lineHeight: 1.8
+            }}>
             I&apos;m a <strong>Senior Software Engineer</strong> with a deep focus
             on Distributed Systems and Microservices architecture. I thrive on
             turning complex technical challenges into seamless, high-performance
@@ -244,9 +256,12 @@ const AboutSection = () => {
 
           <Typography
             variant="body1"
-            color="text.secondary"
-            sx={{ mb: 5, fontSize: '1rem', lineHeight: 1.8 }}
-          >
+            sx={{
+              color: "text.secondary",
+              mb: 5,
+              fontSize: '1rem',
+              lineHeight: 1.8
+            }}>
             I don&apos;t just memorize syntax. I focus on perspective. Whether
             it&apos;s
             <strong> Java Spring Boot, Python, or React</strong>, I engineer
@@ -264,18 +279,21 @@ const AboutSection = () => {
                     <Typography
                       variant="h4"
                       component="p"
-                      fontWeight="800"
                       color="primary"
+                      sx={{
+                        fontWeight: "800"
+                      }}
                     >
                       {stat.value}
                     </Typography>
                   )}
                   <Typography
                     variant="caption"
-                    fontWeight="700"
-                    color="text.secondary"
-                    sx={{ letterSpacing: 1 }}
-                  >
+                    sx={{
+                      fontWeight: "700",
+                      color: "text.secondary",
+                      letterSpacing: 1
+                    }}>
                     {stat.label.toUpperCase()}
                   </Typography>
                 </Box>
@@ -284,7 +302,13 @@ const AboutSection = () => {
           </Grid>
 
           {/* Principles */}
-          <Typography variant="h6" component="h2" fontWeight="800" sx={{ mb: 3 }}>
+          <Typography
+            variant="h6"
+            component="h2"
+            sx={{
+              fontWeight: "800",
+              mb: 3
+            }}>
             Core Engineering Principles
           </Typography>
           <Grid container spacing={3}>
@@ -296,12 +320,16 @@ const AboutSection = () => {
                     <Typography
                       variant="subtitle2"
                       component="h3"
-                      fontWeight="700"
+                      sx={{
+                        fontWeight: "700"
+                      }}
                     >
                       {p.title}
                     </Typography>
                   </Box>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
                     {p.desc}
                   </Typography>
                 </Stack>
@@ -323,13 +351,17 @@ const AboutSection = () => {
               top: 100,
             }}
           >
-            <Typography variant="h6" component="h2" fontWeight="800" gutterBottom>
+            <Typography variant="h6" component="h2" gutterBottom sx={{
+              fontWeight: "800"
+            }}>
               Quick Facts
             </Typography>
             <Divider sx={{ mb: 3 }} />
 
             <Stack spacing={2.5} sx={{ mb: 4 }}>
-              <Stack direction="row" spacing={2} alignItems="center">
+              <Stack direction="row" spacing={2} sx={{
+                alignItems: "center"
+              }}>
                 <Cake color="primary" fontSize="small" />
                 <Typography variant="body2">
                   <strong>Age:</strong>{' '}
@@ -340,19 +372,25 @@ const AboutSection = () => {
                   Years Old
                 </Typography>
               </Stack>
-              <Stack direction="row" spacing={2} alignItems="center">
+              <Stack direction="row" spacing={2} sx={{
+                alignItems: "center"
+              }}>
                 <Public color="primary" fontSize="small" />
                 <Typography variant="body2">
                   <strong>Born:</strong> Athens, Greece
                 </Typography>
               </Stack>
-              <Stack direction="row" spacing={2} alignItems="center">
+              <Stack direction="row" spacing={2} sx={{
+                alignItems: "center"
+              }}>
                 <LocationOn color="primary" fontSize="small" />
                 <Typography variant="body2">
                   <strong>Based in:</strong> New York City, NY
                 </Typography>
               </Stack>
-              <Stack direction="row" spacing={2} alignItems="center">
+              <Stack direction="row" spacing={2} sx={{
+                alignItems: "center"
+              }}>
                 <School color="primary" fontSize="small" />
                 <Typography variant="body2">
                   <strong>Education:</strong> B.S. Computer Science
@@ -382,8 +420,10 @@ const AboutSection = () => {
               <Typography
                 variant="subtitle2"
                 component="h3"
-                fontWeight="800"
                 gutterBottom
+                sx={{
+                  fontWeight: "800"
+                }}
               >
                 Technical Toolbelt
               </Typography>

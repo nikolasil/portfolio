@@ -140,30 +140,36 @@ const SkillsSection = () => {
       {/* Header with Title and Summary */}
       <Stack
         direction="column"
-        alignItems="center"
-        justifyContent="center"
         spacing={2}
-        sx={{ mb: 6 }}
-      >
-        <Stack direction="row" alignItems="center" spacing={2}>
+        sx={{
+          alignItems: "center",
+          justifyContent: "center",
+          mb: 6
+        }}>
+        <Stack direction="row" spacing={2} sx={{
+          alignItems: "center"
+        }}>
           <ConstructionIcon sx={{ fontSize: '2rem' }} color="primary" />
           <Typography
             variant="h3"
             component="h1"
-            fontWeight="900"
-            letterSpacing="-0.02em"
-            fontSize="2rem"
-          >
+            sx={{
+              fontWeight: "900",
+              letterSpacing: "-0.02em",
+              fontSize: "2rem"
+            }}>
             Skills
           </Typography>
         </Stack>
 
         <Typography
           variant="body1"
-          color="text.secondary"
-          textAlign="center"
-          sx={{ maxWidth: '700px', lineHeight: 1.6 }}
-        >
+          sx={{
+            color: "text.secondary",
+            textAlign: "center",
+            maxWidth: '700px',
+            lineHeight: 1.6
+          }}>
           Specialized in architecting high-throughput distributed systems and
           event-driven microservices. My technical focus bridges the gap between
           robust backend engineering and scalable system design, ensuring
@@ -174,11 +180,12 @@ const SkillsSection = () => {
 
       <Stack
         direction="row"
-        alignItems="center"
-        justifyContent="center"
         spacing={2}
-        sx={{ mb: 4 }}
-      >
+        sx={{
+          alignItems: "center",
+          justifyContent: "center",
+          mb: 4
+        }}>
         <TextField
           variant="outlined"
           placeholder="Search (e.g. Kafka, React)..."
@@ -258,10 +265,12 @@ const SkillsSection = () => {
                 <Stack
                   direction="row"
                   spacing={2}
-                  alignItems="center"
-                  mb={3}
-                  sx={{ zIndex: 1, position: 'relative' }}
-                >
+                  sx={{
+                    alignItems: "center",
+                    mb: 3,
+                    zIndex: 1,
+                    position: 'relative'
+                  }}>
                   <Box
                     className="category-icon"
                     sx={{
@@ -276,9 +285,10 @@ const SkillsSection = () => {
                   <Typography
                     variant="h6"
                     component="h2"
-                    fontWeight="800"
-                    sx={{ letterSpacing: 0.5 }}
-                  >
+                    sx={{
+                      fontWeight: "800",
+                      letterSpacing: 0.5
+                    }}>
                     {skillGroup.category}
                   </Typography>
                 </Stack>
@@ -322,7 +332,12 @@ const SkillsSection = () => {
       </Grid>
 
       {filteredSkills.length === 0 && (
-        <Stack alignItems="center" sx={{ mt: 10, opacity: 0.5 }}>
+        <Stack
+          sx={{
+            alignItems: "center",
+            mt: 10,
+            opacity: 0.5
+          }}>
           <ConstructionIcon sx={{ fontSize: 60, mb: 2 }} />
           <Typography variant="h6" component="p">
             No skills found matching &quot;{searchTerm}&quot;

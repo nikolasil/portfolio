@@ -71,204 +71,220 @@ const ProjectCard = ({ proj, index }: { proj: Project; index: number }) => {
   const theme = useTheme();
 
   return (
-      <Paper
-        elevation={0}
+    <Paper
+      elevation={0}
+      sx={{
+        '@keyframes cardIn': {
+          from: { opacity: 0, scale: '0.9' },
+          to: { opacity: 1, scale: '1' },
+        },
+        '@media (prefers-reduced-motion: no-preference)': {
+          // 'backwards' so the finished animation never overrides hover styles
+          animation: `cardIn ${400 + index * 100}ms ease backwards`,
+        },
+        p: { xs: 2.5, sm: 3 },
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        borderRadius: 4,
+        border: `1px solid ${proj.important ? alpha(theme.palette.primary.main, 0.3) : theme.palette.divider}`,
+        transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+        background: proj.important
+          ? `linear-gradient(135deg, ${theme.palette.background.paper} 0%, ${alpha(theme.palette.primary.main, 0.05)} 100%)`
+          : `linear-gradient(135deg, ${theme.palette.background.paper} 0%, ${alpha(theme.palette.primary.main, 0.02)} 100%)`,
+        '&:hover': {
+          borderColor: theme.palette.primary.main,
+          transform: { md: 'translateY(-4px)', xs: 'none' },
+          boxShadow: `0 8px 20px ${alpha(theme.palette.common.black, 0.05)}`,
+        },
+      }}
+    >
+      <Stack
+        direction="row"
         sx={{
-          '@keyframes cardIn': {
-            from: { opacity: 0, scale: '0.9' },
-            to: { opacity: 1, scale: '1' },
-          },
-          '@media (prefers-reduced-motion: no-preference)': {
-            // 'backwards' so the finished animation never overrides hover styles
-            animation: `cardIn ${400 + index * 100}ms ease backwards`,
-          },
-          p: { xs: 2.5, sm: 3 },
-          height: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          borderRadius: 4,
-          border: `1px solid ${proj.important ? alpha(theme.palette.primary.main, 0.3) : theme.palette.divider}`,
-          transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-          background: proj.important
-            ? `linear-gradient(135deg, ${theme.palette.background.paper} 0%, ${alpha(theme.palette.primary.main, 0.05)} 100%)`
-            : `linear-gradient(135deg, ${theme.palette.background.paper} 0%, ${alpha(theme.palette.primary.main, 0.02)} 100%)`,
-          '&:hover': {
-            borderColor: theme.palette.primary.main,
-            transform: { md: 'translateY(-4px)', xs: 'none' },
-            boxShadow: `0 8px 20px ${alpha(theme.palette.common.black, 0.05)}`,
-          },
-        }}
-      >
-        <Stack
-          direction="row"
-          justifyContent="space-between"
-          alignItems="flex-start"
-          mb={2}
-        >
-          <Box>
-            <Stack direction="row" spacing={1} mb={1} alignItems="center">
-              {proj.important && (
-                <Chip
-                  icon={<StarIcon sx={{ fontSize: '12px !important' }} />}
-                  label="Featured"
-                  size="small"
-                  color="primary"
-                  sx={{
-                    height: 18,
-                    fontSize: '0.65rem',
-                    fontWeight: 700,
-                    px: 0.5,
-                  }}
-                />
-              )}
-              {proj.context && (
-                <Chip
-                  icon={<SchoolIcon sx={{ fontSize: '12px !important' }} />}
-                  label="University"
-                  size="small"
-                  variant="outlined"
-                  sx={{
-                    height: 18,
-                    fontSize: '0.65rem',
-                    fontWeight: 700,
-                    px: 0.5,
-                  }}
-                />
-              )}
-            </Stack>
-            <Typography
-              variant="h6"
-              component="h3"
-              fontWeight="800"
-              lineHeight={1.3}
-              sx={{ fontSize: { xs: '1.1rem', sm: '1.25rem' } }}
-            >
-              {proj.title}
-            </Typography>
-            {proj.context && (
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ display: 'block', mt: 0.5, fontWeight: 600 }}
-              >
-                {proj.context}
-              </Typography>
-            )}
-          </Box>
-          <Stack direction="row" spacing={1} alignItems="center">
-            {proj.liveUrl && (
-              <Tooltip title="Live Preview Available">
-                <Box
-                  sx={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: '50%',
-                    bgcolor: '#4caf50',
-                    boxShadow: `0 0 0 0 ${alpha('#4caf50', 0.7)}`,
-                    animation: 'pulse 2s infinite',
-                    '@media (prefers-reduced-motion: reduce)': {
-                      animation: 'none',
-                    },
-                    '@keyframes pulse': {
-                      '0%': { boxShadow: `0 0 0 0 ${alpha('#4caf50', 0.7)}` },
-                      '70%': { boxShadow: `0 0 0 6px ${alpha('#4caf50', 0)}` },
-                      '100%': { boxShadow: `0 0 0 0 ${alpha('#4caf50', 0)}` },
-                    },
-                  }}
-                />
-              </Tooltip>
-            )}
-            {proj.githubUrl?.includes('github') && (
-              <GitHubIcon sx={{ color: 'text.disabled', fontSize: 20 }} />
-            )}
-          </Stack>
-        </Stack>
-
-        <Typography
-          variant="body2"
-          color="text.secondary"
-          sx={{ mb: 'auto', minHeight: '60px' }}
-        >
-          {proj.desc}
-        </Typography>
-
-        <Box sx={{ mt: 3 }}>
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          mb: 2
+        }}>
+        <Box>
           <Stack
             direction="row"
             spacing={1}
-            flexWrap="wrap"
-            useFlexGap
-            sx={{ mb: 2 }}
-          >
-            {proj.tags.map((tag) => (
+            sx={{
+              mb: 1,
+              alignItems: "center"
+            }}>
+            {proj.important && (
               <Chip
-                key={tag}
-                label={tag}
+                icon={<StarIcon sx={{ fontSize: '12px !important' }} />}
+                label="Featured"
                 size="small"
-                variant="outlined"
+                color="primary"
                 sx={{
+                  height: 18,
                   fontSize: '0.65rem',
-                  height: 20,
-                  borderColor: alpha(theme.palette.primary.main, 0.2),
-                  bgcolor: alpha(theme.palette.primary.main, 0.03),
+                  fontWeight: 700,
+                  px: 0.5,
                 }}
               />
-            ))}
-          </Stack>
-
-          <Stack direction="row" spacing={1.5}>
-            {proj.githubUrl && (
-              <Button
-                fullWidth
-                href={proj.githubUrl}
-                target="_blank"
-                rel="noopener"
-                aria-label={`Source: ${proj.title} (opens in new tab)`}
-                variant="outlined"
+            )}
+            {proj.context && (
+              <Chip
+                icon={<SchoolIcon sx={{ fontSize: '12px !important' }} />}
+                label="University"
                 size="small"
-                startIcon={<GitHubIcon sx={{ fontSize: 16 }} />}
+                variant="outlined"
                 sx={{
-                  borderRadius: 2,
-                  textTransform: 'none',
-                  fontWeight: 'bold',
-                  py: 1,
-                  borderColor: alpha(theme.palette.divider, 0.8),
-                  color: 'text.primary',
-                  '&:hover': {
-                    borderColor: theme.palette.primary.main,
-                    bgcolor: alpha(theme.palette.primary.main, 0.02),
+                  height: 18,
+                  fontSize: '0.65rem',
+                  fontWeight: 700,
+                  px: 0.5,
+                }}
+              />
+            )}
+          </Stack>
+          <Typography
+            variant="h6"
+            component="h3"
+            sx={{
+              fontWeight: "800",
+              lineHeight: 1.3,
+              fontSize: { xs: '1.1rem', sm: '1.25rem' }
+            }}>
+            {proj.title}
+          </Typography>
+          {proj.context && (
+            <Typography
+              variant="caption"
+              sx={{
+                color: "text.secondary",
+                display: 'block',
+                mt: 0.5,
+                fontWeight: 600
+              }}>
+              {proj.context}
+            </Typography>
+          )}
+        </Box>
+        <Stack direction="row" spacing={1} sx={{
+          alignItems: "center"
+        }}>
+          {proj.liveUrl && (
+            <Tooltip title="Live Preview Available">
+              <Box
+                sx={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: '50%',
+                  bgcolor: '#4caf50',
+                  boxShadow: `0 0 0 0 ${alpha('#4caf50', 0.7)}`,
+                  animation: 'pulse 2s infinite',
+                  '@media (prefers-reduced-motion: reduce)': {
+                    animation: 'none',
+                  },
+                  '@keyframes pulse': {
+                    '0%': { boxShadow: `0 0 0 0 ${alpha('#4caf50', 0.7)}` },
+                    '70%': { boxShadow: `0 0 0 6px ${alpha('#4caf50', 0)}` },
+                    '100%': { boxShadow: `0 0 0 0 ${alpha('#4caf50', 0)}` },
                   },
                 }}
-              >
-                Source
-              </Button>
-            )}
-            {proj.liveUrl && (
-              <Button
-                fullWidth
-                href={proj.liveUrl}
-                target="_blank"
-                rel="noopener"
-                aria-label={`Live Demo: ${proj.title} (opens in new tab)`}
-                variant="contained"
-                size="small"
-                disableElevation
-                startIcon={<VisibilityIcon sx={{ fontSize: 16 }} />}
-                endIcon={<LaunchIcon sx={{ fontSize: 14 }} />}
-                sx={{
-                  borderRadius: 2,
-                  textTransform: 'none',
-                  fontWeight: 'bold',
-                  py: 1,
-                  background: `linear-gradient(45deg, ${theme.palette.primary.main}, ${theme.palette.primary.dark})`,
-                }}
-              >
-                Live Demo
-              </Button>
-            )}
-          </Stack>
-        </Box>
-      </Paper>
+              />
+            </Tooltip>
+          )}
+          {proj.githubUrl?.includes('github') && (
+            <GitHubIcon sx={{ color: 'text.disabled', fontSize: 20 }} />
+          )}
+        </Stack>
+      </Stack>
+
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 'auto',
+          minHeight: '60px'
+        }}>
+        {proj.desc}
+      </Typography>
+
+      <Box sx={{ mt: 3 }}>
+        <Stack
+          direction="row"
+          spacing={1}
+          useFlexGap
+          sx={{
+            flexWrap: "wrap",
+            mb: 2
+          }}>
+          {proj.tags.map((tag) => (
+            <Chip
+              key={tag}
+              label={tag}
+              size="small"
+              variant="outlined"
+              sx={{
+                fontSize: '0.65rem',
+                height: 20,
+                borderColor: alpha(theme.palette.primary.main, 0.2),
+                bgcolor: alpha(theme.palette.primary.main, 0.03),
+              }}
+            />
+          ))}
+        </Stack>
+
+        <Stack direction="row" spacing={1.5}>
+          {proj.githubUrl && (
+            <Button
+              fullWidth
+              href={proj.githubUrl}
+              target="_blank"
+              rel="noopener"
+              aria-label={`Source: ${proj.title} (opens in new tab)`}
+              variant="outlined"
+              size="small"
+              startIcon={<GitHubIcon sx={{ fontSize: 16 }} />}
+              sx={{
+                borderRadius: 2,
+                textTransform: 'none',
+                fontWeight: 'bold',
+                py: 1,
+                borderColor: alpha(theme.palette.divider, 0.8),
+                color: 'text.primary',
+                '&:hover': {
+                  borderColor: theme.palette.primary.main,
+                  bgcolor: alpha(theme.palette.primary.main, 0.02),
+                },
+              }}
+            >
+              Source
+            </Button>
+          )}
+          {proj.liveUrl && (
+            <Button
+              fullWidth
+              href={proj.liveUrl}
+              target="_blank"
+              rel="noopener"
+              aria-label={`Live Demo: ${proj.title} (opens in new tab)`}
+              variant="contained"
+              size="small"
+              disableElevation
+              startIcon={<VisibilityIcon sx={{ fontSize: 16 }} />}
+              endIcon={<LaunchIcon sx={{ fontSize: 14 }} />}
+              sx={{
+                borderRadius: 2,
+                textTransform: 'none',
+                fontWeight: 'bold',
+                py: 1,
+                background: `linear-gradient(45deg, ${theme.palette.primary.main}, ${theme.palette.primary.dark})`,
+              }}
+            >
+              Live Demo
+            </Button>
+          )}
+        </Stack>
+      </Box>
+    </Paper>
   );
 };
 
@@ -366,32 +382,40 @@ const PortfolioSection = () => {
         overflowX: 'clip',
       }}
     >
-      <Stack alignItems="center" mb={6}>
+      <Stack
+        sx={{
+          alignItems: "center",
+          mb: 6
+        }}>
         <Stack
           direction="row"
-          alignItems="center"
-          justifyContent="center"
           spacing={2}
-          sx={{ mb: 4 }}
-        >
+          sx={{
+            alignItems: "center",
+            justifyContent: "center",
+            mb: 4
+          }}>
           <ComputerIcon sx={{ fontSize: '2rem' }} color="primary" />
           <Typography
             variant="h3"
             component="h1"
-            fontWeight="900"
-            letterSpacing="-0.02em"
-            fontSize="2rem"
-          >
+            sx={{
+              fontWeight: "900",
+              letterSpacing: "-0.02em",
+              fontSize: "2rem"
+            }}>
             Portfolio
           </Typography>
         </Stack>
         <Typography
           variant="subtitle1"
           component="p"
-          color="text.secondary"
-          textAlign="center"
-          sx={{ maxWidth: 600, px: 2 }}
-        >
+          sx={{
+            color: "text.secondary",
+            textAlign: "center",
+            maxWidth: 600,
+            px: 2
+          }}>
           A collection of my work ranging from Low-Level Systems in C to Modern
           AI Applications.
         </Typography>
@@ -412,7 +436,9 @@ const PortfolioSection = () => {
           bgcolor: alpha(theme.palette.background.paper, 0.8),
         }}
       >
-        <Grid container spacing={1.5} alignItems="center">
+        <Grid container spacing={1.5} sx={{
+          alignItems: "center"
+        }}>
           <Grid size={{ xs: 12, md: 4 }}>
             <TextField
               fullWidth
@@ -437,9 +463,10 @@ const PortfolioSection = () => {
             <Stack
               direction="row"
               spacing={1}
-              justifyContent={{ xs: 'space-between', md: 'flex-end' }}
-              alignItems="center"
-            >
+              sx={{
+                justifyContent: { xs: 'space-between', md: 'flex-end' },
+                alignItems: "center"
+              }}>
               <Badge badgeContent={selectedTags.length} color="primary">
                 <Button
                   variant={filtersVisible ? 'contained' : 'outlined'}
@@ -468,9 +495,10 @@ const PortfolioSection = () => {
                 label={
                   <Typography
                     variant="body2"
-                    fontWeight="700"
-                    sx={{ fontSize: '0.8rem' }}
-                  >
+                    sx={{
+                      fontWeight: "700",
+                      fontSize: '0.8rem'
+                    }}>
                     Featured
                   </Typography>
                 }
@@ -527,11 +555,12 @@ const PortfolioSection = () => {
           >
             <Stack
               direction="row"
-              flexWrap="wrap"
               spacing={1}
               useFlexGap
-              justifyContent="center"
-            >
+              sx={{
+                flexWrap: "wrap",
+                justifyContent: "center"
+              }}>
               {allTags.map((tag) => (
                 <Chip
                   key={tag}
@@ -605,15 +634,14 @@ const PortfolioSection = () => {
               tabIndex={-1}
               variant="h5"
               component="h2"
-              fontWeight="800"
               sx={{
+                fontWeight: "800",
                 scrollMarginTop: { xs: 210, md: 170 },
                 whiteSpace: { xs: 'normal', sm: 'nowrap' },
                 fontSize: { xs: '1.25rem', sm: '1.5rem' },
                 display: 'flex',
-                alignItems: 'center',
-              }}
-            >
+                alignItems: 'center'
+              }}>
               {projects[0].cat}
               <Chip
                 label={projects.length}

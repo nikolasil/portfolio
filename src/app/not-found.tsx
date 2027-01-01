@@ -40,7 +40,13 @@ const NotFoundSection = () => {
       <Typography variant="h5" component="h1" sx={{ mb: 2 }}>
         Oops! Page Not Found
       </Typography>
-      <Typography variant="body1" color="text.secondary" maxWidth={400} mb={4}>
+      <Typography
+        variant="body1"
+        sx={{
+          color: "text.secondary",
+          maxWidth: 400,
+          mb: 4
+        }}>
         The page you’re looking for doesn’t exist or has been moved.
       </Typography>
       <Stack direction="row" spacing={2}>

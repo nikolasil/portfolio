@@ -77,30 +77,36 @@ const ExperienceSection = () => {
       {/* Header with Title and Summary */}
       <Stack
         direction="column"
-        alignItems="center"
-        justifyContent="center"
         spacing={2}
-        sx={{ mb: 8 }}
-      >
-        <Stack direction="row" alignItems="center" spacing={2}>
+        sx={{
+          alignItems: "center",
+          justifyContent: "center",
+          mb: 8
+        }}>
+        <Stack direction="row" spacing={2} sx={{
+          alignItems: "center"
+        }}>
           <WorkIcon sx={{ fontSize: '2rem' }} color="primary" />
           <Typography
             variant="h3"
             component="h1"
-            fontWeight="900"
-            letterSpacing="-0.02em"
-            fontSize="2rem"
-          >
+            sx={{
+              fontWeight: "900",
+              letterSpacing: "-0.02em",
+              fontSize: "2rem"
+            }}>
             Experience
           </Typography>
         </Stack>
 
         <Typography
           variant="body1"
-          color="text.secondary"
-          textAlign="center"
-          sx={{ maxWidth: '700px', lineHeight: 1.6 }}
-        >
+          sx={{
+            color: "text.secondary",
+            textAlign: "center",
+            maxWidth: '700px',
+            lineHeight: 1.6
+          }}>
           Senior Software Engineer with extensive experience in architecting
           distributed systems, migrating monoliths to microservices, and
           delivering high-performance backend solutions across various
@@ -140,23 +146,30 @@ const ExperienceSection = () => {
               {/* Company Header */}
               <Stack
                 direction={{ xs: 'column', md: 'row' }}
-                justifyContent="space-between"
-                alignItems={{ md: 'center' }}
-                mb={3}
-              >
+                sx={{
+                  justifyContent: "space-between",
+                  alignItems: { md: 'center' },
+                  mb: 3
+                }}>
                 <Box>
-                  <Stack direction="row" spacing={1} alignItems="center">
+                  <Stack direction="row" spacing={1} sx={{
+                    alignItems: "center"
+                  }}>
                     <BusinessIcon color="primary" fontSize="small" />
-                    <Typography variant="h5" component="h2" fontWeight="800">
+                    <Typography variant="h5" component="h2" sx={{
+                      fontWeight: "800"
+                    }}>
                       {exp.company}
                     </Typography>
                   </Stack>
                   <Stack
                     direction="row"
                     spacing={1}
-                    alignItems="center"
-                    sx={{ color: 'text.secondary', mt: 0.5 }}
-                  >
+                    sx={{
+                      alignItems: "center",
+                      color: 'text.secondary',
+                      mt: 0.5
+                    }}>
                     <LocationOnIcon sx={{ fontSize: 16 }} />
                     <Typography variant="body2">{exp.location}</Typography>
                   </Stack>
@@ -164,16 +177,15 @@ const ExperienceSection = () => {
                 <Typography
                   variant="subtitle2"
                   component="p"
-                  fontWeight="bold"
                   sx={{
+                    fontWeight: "bold",
                     color: 'primary.main',
                     mt: { xs: 1, md: 0 },
                     bgcolor: alpha(theme.palette.primary.main, 0.1),
                     px: 2,
                     py: 0.5,
-                    borderRadius: 10,
-                  }}
-                >
+                    borderRadius: 10
+                  }}>
                   {exp.dateRange}
                 </Typography>
               </Stack>
@@ -218,12 +230,15 @@ const ExperienceSection = () => {
                     <Typography
                       variant="subtitle1"
                       component="h3"
-                      fontWeight="bold"
-                      lineHeight={1.2}
-                    >
+                      sx={{
+                        fontWeight: "bold",
+                        lineHeight: 1.2
+                      }}>
                       {role.title}
                     </Typography>
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography variant="caption" sx={{
+                      color: "text.secondary"
+                    }}>
                       {role.date}
                     </Typography>
                   </Box>

@@ -61,7 +61,7 @@ export default function WallPopup() {
   };
 
   const handleClose = (
-    event?: React.SyntheticEvent | Event,
+    event?: React.SyntheticEvent | Event | null,
     reason?: string,
   ) => {
     if (reason === 'clickaway') return;
@@ -79,7 +79,7 @@ export default function WallPopup() {
       open={open && !blocked}
       onClose={handleClose}
       anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-      TransitionComponent={TransitionUp}
+      slots={{ transition: TransitionUp }}
       sx={{ mb: { xs: 2, sm: 4 }, mr: { xs: 0, sm: 2 } }}
     >
       <Alert
@@ -129,7 +129,9 @@ export default function WallPopup() {
           >
             Check out the Wall of Fame!
           </Typography>
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{
+            color: "text.secondary"
+          }}>
             See what others have left behind. Leave your own message too!
           </Typography>
         </Box>
