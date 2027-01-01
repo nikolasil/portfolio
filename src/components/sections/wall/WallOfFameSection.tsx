@@ -291,36 +291,42 @@ const WallOfFameSection = () => {
       <Container maxWidth="lg" sx={{ position: 'relative', zIndex: 1 }}>
         <Stack
           direction="column"
-          alignItems="center"
-          justifyContent="center"
           spacing={1}
-          sx={{ mb: 6 }}
-        >
+          sx={{
+            alignItems: "center",
+            justifyContent: "center",
+            mb: 6
+          }}>
           <Stack
             direction="row"
-            alignItems="center"
-            justifyContent="center"
             spacing={2}
-            sx={{ mb: 8 }}
-          >
+            sx={{
+              alignItems: "center",
+              justifyContent: "center",
+              mb: 8
+            }}>
             <RocketLaunchIcon sx={{ fontSize: '2rem' }} color="primary" />
             <Typography
               variant="h3"
               component="h1"
-              fontWeight="900"
-              letterSpacing="-0.02em"
-              fontSize="2rem"
-            >
+              sx={{
+                fontWeight: "900",
+                letterSpacing: "-0.02em",
+                fontSize: "2rem"
+              }}>
               Wall of Fame
             </Typography>
           </Stack>
 
           <Typography
             variant="h6"
-            color="text.secondary"
-            textAlign="center"
-            sx={{ maxWidth: 600, fontWeight: 500, lineHeight: 1.6 }}
-          >
+            sx={{
+              color: "text.secondary",
+              textAlign: "center",
+              maxWidth: 600,
+              fontWeight: 500,
+              lineHeight: 1.6
+            }}>
             Leave your mark on the digital wall. <br />
             Inspire, joke, or just say hello!
           </Typography>
@@ -355,11 +361,17 @@ const WallOfFameSection = () => {
               bgcolor: alpha(theme.palette.primary.main, 0.05),
             }}
           >
-            <Stack direction="row" alignItems="center" spacing={2}>
+            <Stack direction="row" spacing={2} sx={{
+              alignItems: "center"
+            }}>
               <Avatar sx={{ bgcolor: 'primary.main', width: 32, height: 32 }}>
                 <SendIcon fontSize="small" />
               </Avatar>
-              <Typography fontWeight="700" color="text.primary">
+              <Typography
+                sx={{
+                  fontWeight: "700",
+                  color: "text.primary"
+                }}>
                 Write something new
               </Typography>
             </Stack>
@@ -379,9 +391,9 @@ const WallOfFameSection = () => {
                       component="label"
                       htmlFor="wall-name"
                       variant="caption"
-                      fontWeight="bold"
-                      sx={fieldLabelSx}
-                    >
+                      sx={[{
+                        fontWeight: "bold"
+                      }, ...(Array.isArray(fieldLabelSx) ? fieldLabelSx : [fieldLabelSx])]}>
                       YOUR NAME
                     </Typography>
                     <TextField
@@ -405,9 +417,9 @@ const WallOfFameSection = () => {
                   <Box sx={{ flex: 1 }}>
                     <Typography
                       variant="caption"
-                      fontWeight="bold"
-                      sx={fieldLabelSx}
-                    >
+                      sx={[{
+                        fontWeight: "bold"
+                      }, ...(Array.isArray(fieldLabelSx) ? fieldLabelSx : [fieldLabelSx])]}>
                       PICK A COLOR
                     </Typography>
                     <Box
@@ -472,14 +484,13 @@ const WallOfFameSection = () => {
                 <Box>
                   <Typography
                     variant="caption"
-                    fontWeight="bold"
                     sx={{
+                      fontWeight: "bold",
                       ml: 1,
                       mb: 1,
                       display: 'block',
-                      color: 'text.secondary',
-                    }}
-                  >
+                      color: 'text.secondary'
+                    }}>
                     VIBE CHECK
                   </Typography>
                   <Box
@@ -538,9 +549,9 @@ const WallOfFameSection = () => {
                     component="label"
                     htmlFor="wall-message"
                     variant="caption"
-                    fontWeight="bold"
-                    sx={fieldLabelSx}
-                  >
+                    sx={[{
+                      fontWeight: "bold"
+                    }, ...(Array.isArray(fieldLabelSx) ? fieldLabelSx : [fieldLabelSx])]}>
                     YOUR MESSAGE
                   </Typography>
                   <TextField
@@ -647,7 +658,11 @@ const WallOfFameSection = () => {
         )}
 
         {loading ? (
-          <Stack alignItems="center" py={10}>
+          <Stack
+            sx={{
+              alignItems: "center",
+              py: 10
+            }}>
             <CircularProgress
               thickness={5}
               size={60}
@@ -657,7 +672,12 @@ const WallOfFameSection = () => {
           </Stack>
         ) : entries.length === 0 ? (
           !loadError && (
-            <Typography textAlign="center" color="text.secondary" py={6}>
+            <Typography
+              sx={{
+                textAlign: "center",
+                color: "text.secondary",
+                py: 6
+              }}>
               Be the first to post
             </Typography>
           )
@@ -751,9 +771,10 @@ const WallOfFameSection = () => {
                       <Stack
                         direction="row"
                         spacing={1.5}
-                        alignItems="flex-start"
-                        sx={{ mb: 2 }}
-                      >
+                        sx={{
+                          alignItems: "flex-start",
+                          mb: 2
+                        }}>
                         <Avatar
                           sx={{
                             bgcolor: alpha(entry.color, 0.15),
@@ -769,17 +790,19 @@ const WallOfFameSection = () => {
                         <Box sx={{ pt: 0.5 }}>
                           <Typography
                             variant="subtitle1"
-                            fontWeight="800"
-                            lineHeight={1.1}
-                          >
+                            sx={{
+                              fontWeight: "800",
+                              lineHeight: 1.1
+                            }}>
                             {entry.name}
                           </Typography>
                           <Typography
                             variant="caption"
-                            fontWeight="600"
-                            color="text.secondary"
-                            sx={{ opacity: 0.7 }}
-                          >
+                            sx={{
+                              fontWeight: "600",
+                              color: "text.secondary",
+                              opacity: 0.7
+                            }}>
                             {mounted
                               ? new Date(entry.timestamp).toLocaleString(
                                   undefined,
@@ -802,14 +825,13 @@ const WallOfFameSection = () => {
                       <Box sx={{ position: 'relative', zIndex: 1 }}>
                         <Typography
                           variant="body1"
-                          color="text.primary"
                           sx={{
+                            color: "text.primary",
                             lineHeight: 1.6,
                             fontWeight: 500,
                             wordBreak: 'break-word',
-                            fontSize: '1.05rem',
-                          }}
-                        >
+                            fontSize: '1.05rem'
+                          }}>
                           &quot;{entry.message}&quot;
                         </Typography>
                       </Box>

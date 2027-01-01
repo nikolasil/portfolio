@@ -12,7 +12,7 @@ import {
   Fade,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
-import WorkOutlineIcon from '@mui/icons-material/WorkOutline';
+import WorkOutlineIcon from '@mui/icons-material/WorkOutlineOutlined';
 import { usePathname, useRouter } from 'next/navigation';
 
 const SNOOZE_MS = 30 * 24 * 60 * 60 * 1000;
@@ -97,14 +97,16 @@ export default function HiringModal() {
     <Dialog
       open={open && !blocked}
       onClose={() => handleClose()}
-      TransitionComponent={Fade}
+      slots={{ transition: Fade }}
       transitionDuration={500}
-      PaperProps={{
-        sx: {
-          borderRadius: 4,
-          padding: 1,
-          maxWidth: '440px',
-          boxShadow: '0 8px 32px rgba(0,0,0,0.1)',
+      slotProps={{
+        paper: {
+          sx: {
+            borderRadius: 4,
+            padding: 1,
+            maxWidth: '440px',
+            boxShadow: '0 8px 32px rgba(0,0,0,0.1)',
+          },
         },
       }}
     >
@@ -123,9 +125,10 @@ export default function HiringModal() {
         <Typography
           variant="h5"
           component="span"
-          display="block"
-          fontWeight="800"
-        >
+          sx={{
+            display: "block",
+            fontWeight: "800"
+          }}>
           Open to Opportunities
         </Typography>
       </DialogTitle>
@@ -133,9 +136,10 @@ export default function HiringModal() {
       <DialogContent sx={{ textAlign: 'center' }}>
         <Typography
           variant="body1"
-          color="text.secondary"
-          sx={{ lineHeight: 1.6 }}
-        >
+          sx={{
+            color: "text.secondary",
+            lineHeight: 1.6
+          }}>
           I’m currently seeking new opportunities in{' '}
           <strong>Software Engineering</strong>. Whether you have a role in mind
           or just want to talk tech, my inbox is open.

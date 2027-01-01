@@ -89,7 +89,9 @@ const InfoItem = ({
   color: string;
 }) => {
   return (
-    <Stack direction="row" spacing={2} alignItems="center">
+    <Stack direction="row" spacing={2} sx={{
+      alignItems: "center"
+    }}>
       <Box
         aria-hidden="true"
         sx={{
@@ -103,16 +105,23 @@ const InfoItem = ({
         {icon}
       </Box>
       <Box>
-        <Typography variant="caption" color="text.secondary" display="block">
+        <Typography
+          variant="caption"
+          sx={{
+            color: "text.secondary",
+            display: "block"
+          }}>
           {title}
         </Typography>
         <Typography
           variant="body1"
-          fontWeight="bold"
           component={href ? 'a' : 'p'}
           href={href}
-          sx={{ textDecoration: 'none', color: 'inherit' }}
-        >
+          sx={{
+            fontWeight: "bold",
+            textDecoration: 'none',
+            color: 'inherit'
+          }}>
           {value}
         </Typography>
       </Box>
@@ -266,51 +275,61 @@ const ContactSection = () => {
       </Suspense>
       <Stack
         direction="row"
-        alignItems="center"
-        justifyContent="center"
         spacing={2}
-        sx={{ mb: 4 }}
-      >
+        sx={{
+          alignItems: "center",
+          justifyContent: "center",
+          mb: 4
+        }}>
         <Phone sx={{ fontSize: '2rem' }} color="primary" />
         <Typography
           variant="h3"
           component="h1"
-          fontWeight="900"
-          letterSpacing="-0.02em"
-          fontSize="2rem"
-        >
+          sx={{
+            fontWeight: "900",
+            letterSpacing: "-0.02em",
+            fontSize: "2rem"
+          }}>
           Contact
         </Typography>
       </Stack>
       <Stack
         direction={{ xs: 'column', md: 'row' }}
         spacing={8}
-        alignItems="center"
+        sx={{
+          alignItems: "center"
+        }}
       >
         {/* Left Side: Contact Info */}
         <Box sx={{ flex: 1 }}>
           <Typography
             variant="h3"
             component="h2"
-            fontWeight="900"
             gutterBottom
-            sx={{ letterSpacing: '-0.02em' }}
-          >
+            sx={{
+              fontWeight: "900",
+              letterSpacing: '-0.02em'
+            }}>
             Let&apos;s{' '}
             <span style={{ color: theme.palette.primary.main }}>Connect</span>!
           </Typography>
 
           <Typography
             variant="body1"
-            color="text.secondary"
-            sx={{ mb: 4, fontSize: '1rem', lineHeight: 1.6 }}
-          >
+            sx={{
+              color: "text.secondary",
+              mb: 4,
+              fontSize: '1rem',
+              lineHeight: 1.6
+            }}>
             I&apos;m currently open to new opportunities and collaborations.
             Whether you have a question or just want to say hi, I&apos;ll try my
             best to get back to you!
           </Typography>
 
-          <Stack spacing={3} mb={6}>
+          <Stack spacing={3} sx={{
+            mb: 6
+          }}>
             <InfoItem
               icon={<Email />}
               title="Email Me"
@@ -333,12 +352,16 @@ const ContactSection = () => {
             />
           </Stack>
 
-          <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+          <Typography variant="subtitle2" gutterBottom sx={{
+            fontWeight: "bold"
+          }}>
             Follow Me:
           </Typography>
 
           <Stack spacing={2}>
-            <Stack direction="row" spacing={2} alignItems="center">
+            <Stack direction="row" spacing={2} sx={{
+              alignItems: "center"
+            }}>
               <IconButton
                 component="a"
                 href="https://www.linkedin.com/in/nikolasiliopoulos/"
@@ -370,7 +393,9 @@ const ContactSection = () => {
               </IconButton>
             </Stack>
 
-            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+            <Stack direction="row" spacing={1} useFlexGap sx={{
+              flexWrap: "wrap"
+            }}>
               {[
                 {
                   href: 'https://stackoverflow.com/users/13285897',
@@ -412,7 +437,9 @@ const ContactSection = () => {
                 </Box>
               ))}
               {/* Discord has no profile URL for a username, so it is text */}
-              <Stack direction="row" spacing={1} alignItems="center">
+              <Stack direction="row" spacing={1} sx={{
+                alignItems: "center"
+              }}>
                 <Image
                   src="https://img.shields.io/badge/-Discord-5865F2?style=flat&logo=discord&logoColor=white"
                   alt="Discord"
@@ -492,9 +519,10 @@ const ContactSection = () => {
                     <Stack
                       direction="row"
                       spacing={1}
-                      alignItems="center"
-                      sx={{ mb: 1.5 }}
-                    >
+                      sx={{
+                        alignItems: "center",
+                        mb: 1.5
+                      }}>
                       <AutoAwesome
                         sx={{
                           fontSize: '1rem',
@@ -503,17 +531,20 @@ const ContactSection = () => {
                       />
                       <Typography
                         variant="caption"
-                        fontWeight="bold"
-                        color="text.secondary"
-                      >
+                        sx={{
+                          fontWeight: "bold",
+                          color: "text.secondary"
+                        }}>
                         QUICK TEMPLATES
                       </Typography>
                     </Stack>
                     <Stack
                       direction="row"
                       spacing={1}
-                      flexWrap="wrap"
                       useFlexGap
+                      sx={{
+                        flexWrap: "wrap"
+                      }}
                     >
                       {QUICK_TEMPLATES.map((temp) => (
                         <Button

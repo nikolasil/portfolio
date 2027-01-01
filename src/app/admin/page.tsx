@@ -247,7 +247,7 @@ export default function AdminWall() {
 
   return (
     <Container maxWidth="lg" sx={{ py: 8 }}>
-      <Dialog open={openAuth} disableEscapeKeyDown maxWidth="xs" fullWidth>
+      <Dialog open={openAuth} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <KeyIcon color="primary" /> Admin Verification
         </DialogTitle>
@@ -295,13 +295,18 @@ export default function AdminWall() {
 
       <Stack
         direction="row"
-        alignItems="center"
-        justifyContent="space-between"
-        sx={{ mb: 4 }}
-      >
-        <Stack direction="row" alignItems="center" spacing={2}>
+        sx={{
+          alignItems: "center",
+          justifyContent: "space-between",
+          mb: 4
+        }}>
+        <Stack direction="row" spacing={2} sx={{
+          alignItems: "center"
+        }}>
           <SecurityIcon color="primary" fontSize="large" />
-          <Typography variant="h4" fontWeight="900">
+          <Typography variant="h4" sx={{
+            fontWeight: "900"
+          }}>
             Wall Management
           </Typography>
         </Stack>
@@ -367,13 +372,16 @@ export default function AdminWall() {
                 >
                   <Typography
                     variant="caption"
-                    fontWeight="bold"
-                    color="text.secondary"
-                    sx={{ textTransform: 'uppercase' }}
-                  >
+                    sx={{
+                      fontWeight: "bold",
+                      color: "text.secondary",
+                      textTransform: 'uppercase'
+                    }}>
                     {stat.label}
                   </Typography>
-                  <Typography variant="h5" fontWeight="900">
+                  <Typography variant="h5" sx={{
+                    fontWeight: "900"
+                  }}>
                     {stat.value}
                   </Typography>
                 </Paper>
@@ -399,12 +407,15 @@ export default function AdminWall() {
                   <Box>
                     <Typography
                       variant="body2"
-                      fontWeight="bold"
-                      sx={{ fontFamily: 'monospace' }}
-                    >
+                      sx={{
+                        fontWeight: "bold",
+                        fontFamily: 'monospace'
+                      }}>
                       {file.name}
                     </Typography>
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography variant="caption" sx={{
+                      color: "text.secondary"
+                    }}>
                       {file.size} KB
                     </Typography>
                   </Box>
@@ -454,7 +465,9 @@ export default function AdminWall() {
                               <Stack
                                 direction="row"
                                 spacing={0.5}
-                                flexWrap="wrap"
+                                sx={{
+                                  flexWrap: "wrap"
+                                }}
                               >
                                 {EMOJIS.map((e) => (
                                   <ButtonBase
@@ -496,7 +509,9 @@ export default function AdminWall() {
                             <Stack
                               direction="row"
                               spacing={1.5}
-                              alignItems="center"
+                              sx={{
+                                alignItems: "center"
+                              }}
                             >
                               <Box
                                 sx={{
@@ -513,7 +528,9 @@ export default function AdminWall() {
                               >
                                 {entry.emoji}
                               </Box>
-                              <Typography fontWeight="700">
+                              <Typography sx={{
+                                fontWeight: "700"
+                              }}>
                                 {entry.name}
                               </Typography>
                             </Stack>
@@ -572,7 +589,9 @@ export default function AdminWall() {
                         )}
                       </TableCell>
                       <TableCell sx={{ verticalAlign: 'top' }}>
-                        <Stack spacing={1} alignItems="flex-start">
+                        <Stack spacing={1} sx={{
+                          alignItems: "flex-start"
+                        }}>
                           <Chip
                             label={entry.ip}
                             size="small"
@@ -582,9 +601,10 @@ export default function AdminWall() {
                           <Stack
                             direction="row"
                             spacing={0.5}
-                            alignItems="center"
-                            sx={{ color: 'text.secondary' }}
-                          >
+                            sx={{
+                              alignItems: "center",
+                              color: 'text.secondary'
+                            }}>
                             <AccessTimeIcon sx={{ fontSize: 14 }} />
                             <Typography
                               variant="caption"
@@ -596,9 +616,11 @@ export default function AdminWall() {
                           <Stack
                             direction="row"
                             spacing={0.5}
-                            alignItems="center"
-                            sx={{ color: 'primary.main', opacity: 0.8 }}
-                          >
+                            sx={{
+                              alignItems: "center",
+                              color: 'primary.main',
+                              opacity: 0.8
+                            }}>
                             <FolderOpenIcon sx={{ fontSize: 14 }} />
                             <Typography
                               variant="caption"

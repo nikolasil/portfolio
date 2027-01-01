@@ -40,11 +40,13 @@ const MobileDrawer = ({ open, onClose, items }: MobileDrawerProps) => {
       open={open}
       onClose={onClose}
       // Ensure the drawer stays on top of other elements
-      PaperProps={{
-        sx: {
-          width: 280,
-          bgcolor: 'background.default',
-          backgroundImage: 'none', // Removes default MUI overlay tint in dark mode
+      slotProps={{
+        paper: {
+          sx: {
+            width: 280,
+            bgcolor: 'background.default',
+            backgroundImage: 'none', // Removes default MUI overlay tint in dark mode
+          },
         },
       }}
     >
@@ -57,7 +59,9 @@ const MobileDrawer = ({ open, onClose, items }: MobileDrawerProps) => {
           justifyContent: 'space-between',
         }}
       >
-        <Typography variant="h6" fontWeight={700}>
+        <Typography variant="h6" sx={{
+          fontWeight: 700
+        }}>
           Menu
         </Typography>
         <IconButton onClick={onClose} edge="end" aria-label="close">
@@ -98,9 +102,13 @@ const MobileDrawer = ({ open, onClose, items }: MobileDrawerProps) => {
                 >
                   <ListItemText
                     primary={page.text}
-                    primaryTypographyProps={{
-                      fontWeight: isActive ? 700 : 500,
-                      fontSize: '1rem',
+                    slotProps={{
+                      primary: {
+                        sx: {
+                          fontWeight: isActive ? 700 : 500,
+                          fontSize: '1rem',
+                        },
+                      },
                     }}
                   />
                 </ListItemButton>
@@ -114,10 +122,11 @@ const MobileDrawer = ({ open, onClose, items }: MobileDrawerProps) => {
       <Box sx={{ p: 3, bgcolor: 'action.hover' }}>
         <Typography
           variant="caption"
-          color="text.secondary"
-          display="block"
           gutterBottom
-        >
+          sx={{
+            color: "text.secondary",
+            display: "block"
+          }}>
           Appearance
         </Typography>
         <Box
