@@ -5,7 +5,7 @@ export const SITE_NAME = 'Nikolas Iliopoulos';
 export const JOB_TITLE = 'Full-Stack Software Engineer';
 export const DEFAULT_TITLE = `${SITE_NAME} | ${JOB_TITLE}`;
 export const DESCRIPTION =
-  'Full-stack software engineer, backend leaning, based in NYC. Experience with Java Spring Boot, distributed systems, Kafka and Redis.';
+  'Full-stack software engineer, backend leaning, based in NYC. Works on live video streaming at Disney with Go and C++. Experience with Java Spring Boot, distributed systems, Kafka and Redis.';
 
 export const PUBLIC_ROUTES = [
   '/',

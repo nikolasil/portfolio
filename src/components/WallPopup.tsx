@@ -14,17 +14,49 @@ import {
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import MapsUgcIcon from '@mui/icons-material/MapsUgc';
-import {
-  claimPopupSlot,
-  isSnoozed,
-  readStored,
-  writeStored,
-} from './HiringModal';
 
 const VISITED_KEY = 'hasVisitedWall';
 const DISMISSED_AT_KEY = 'wall_popup_dismissed_at';
-// Later than HiringModal, which gets first claim on the session's one popup.
+const SESSION_KEY = 'popup_shown_this_session';
+const SNOOZE_MS = 30 * 24 * 60 * 60 * 1000;
 const DELAY_MS = 20000;
+
+// Fallback for when storage is unavailable.
+let shownThisLoad = false;
+
+function readStored(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStored(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage blocked or full: nothing to remember.
+  }
+}
+
+function isSnoozed(key: string) {
+  const dismissedAt = Number(readStored(key));
+  return dismissedAt > 0 && Date.now() - dismissedAt < SNOOZE_MS;
+}
+
+/** Allows the popup once per browser session. */
+function claimPopupSlot() {
+  if (shownThisLoad) return false;
+  try {
+    if (sessionStorage.getItem(SESSION_KEY)) return false;
+    sessionStorage.setItem(SESSION_KEY, 'true');
+  } catch {
+    // Fall back to the in-memory flag.
+  }
+  shownThisLoad = true;
+  return true;
+}
 
 function TransitionUp(props: SlideProps) {
   return <Slide {...props} direction="up" />;

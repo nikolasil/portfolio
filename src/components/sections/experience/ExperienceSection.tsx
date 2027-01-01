@@ -30,6 +30,17 @@ export type ExperienceEntry = {
 
 const experienceData: ExperienceEntry[] = [
   {
+    company: 'The Walt Disney Company',
+    location: 'New York, NY',
+    dateRange: '06/2026 – Present',
+    roles: [{ title: 'Software Engineer 2', date: '06/2026 – Present' }],
+    details: [
+      'Work on the Live Pipeline team, building the live streaming pipeline behind Disney+, Hulu and ESPN+.',
+      'Develop services in Go and C++ that deliver live video over MPEG-DASH and HLS.',
+      'Focus on scalability and availability, so that streams hold up during the largest live events, including the Super Bowl.',
+    ],
+  },
+  {
     company: 'TÜV AUSTRIA',
     location: 'Athens, Greece',
     dateRange: '06/2024 – 11/2025',
@@ -107,10 +118,10 @@ const ExperienceSection = () => {
             maxWidth: '700px',
             lineHeight: 1.6
           }}>
-          Senior Software Engineer with extensive experience in architecting
-          distributed systems, migrating monoliths to microservices, and
-          delivering high-performance backend solutions across various
-          industries.
+          Software Engineer working on live video streaming at Disney, with
+          extensive experience in architecting distributed systems, migrating
+          monoliths to microservices, and delivering high-performance backend
+          solutions across various industries.
         </Typography>
       </Stack>
 

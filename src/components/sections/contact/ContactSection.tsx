@@ -322,7 +322,6 @@ const ContactSection = () => {
               fontSize: '1rem',
               lineHeight: 1.6
             }}>
-            I&apos;m currently open to new opportunities and collaborations.
             Whether you have a question or just want to say hi, I&apos;ll try my
             best to get back to you!
           </Typography>
