@@ -37,6 +37,7 @@ const SKILLS_DATA = [
       'System Design',
       'High Availability',
       'Fault-tolerance',
+      'Live Streaming (DASH, HLS)',
     ],
     color: '#61dafb', // Cyber Blue
   },
@@ -44,6 +45,8 @@ const SKILLS_DATA = [
     category: 'Core Backend & Integration',
     icon: <TerminalIcon />,
     items: [
+      'Go',
+      'C++',
       'Java (Spring Boot)',
       'Python (FastAPI)',
       'Node.js',

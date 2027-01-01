@@ -169,8 +169,8 @@ const IntroSection = () => {
             <strong key={hydrated ? 'client' : 'server'} suppressHydrationWarning>
               {`${myAge}-year-old`}
             </strong>{' '}
-            software engineer based in{' '}
-            <strong>NYC</strong> with over <strong>4 years</strong> of
+            software engineer at <strong>The Walt Disney Company</strong>, based
+            in <strong>NYC</strong>, with over <strong>4 years</strong> of
             professional experience both in backend and frontend. I hold a
             Bachelor&apos;s degree in Computer Science and a passion for clean
             code.

@@ -33,7 +33,7 @@ import SettingsSuggestIcon from '@mui/icons-material/SettingsSuggest';
 import TerminalIcon from '@mui/icons-material/Terminal';
 import { projectsData } from '@/data/projects';
 
-// Fixed: the listed work runs 02/2022 to 11/2025
+// Fixed: the listed work runs 02/2022 to 11/2025, then from 06/2026
 const YEARS_OF_EXPERIENCE = '4+';
 const BIRTH_DATE = '2000-11-28';
 
@@ -115,6 +115,11 @@ const AboutSection = () => {
   );
 
   const skills = [
+    {
+      label: 'Go / C++',
+      icon: <TerminalIcon fontSize="small" />,
+      detail: 'Live Video Streaming, DASH & HLS',
+    },
     {
       label: 'Java Spring Boot',
       icon: <Storage fontSize="small" />,
@@ -248,10 +253,11 @@ const AboutSection = () => {
               fontSize: '1rem',
               lineHeight: 1.8
             }}>
-            I&apos;m a <strong>Senior Software Engineer</strong> with a deep focus
-            on Distributed Systems and Microservices architecture. I thrive on
-            turning complex technical challenges into seamless, high-performance
-            reality.
+            I&apos;m a <strong>Software Engineer 2</strong> at{' '}
+            <strong>The Walt Disney Company</strong>, working on the live
+            streaming pipeline behind Disney+, Hulu and ESPN+. My focus is on
+            Distributed Systems, and I thrive on turning complex technical
+            challenges into seamless, high-performance reality.
           </Typography>
 
           <Typography
@@ -264,7 +270,7 @@ const AboutSection = () => {
             }}>
             I don&apos;t just memorize syntax. I focus on perspective. Whether
             it&apos;s
-            <strong> Java Spring Boot, Python, or React</strong>, I engineer
+            <strong> Go, C++, Java Spring Boot, Python, or React</strong>, I engineer
             production-grade systems that solve real human headaches.
           </Typography>
 

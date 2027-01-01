@@ -9,6 +9,10 @@ const personJsonLd = {
   name: SITE_NAME,
   url: SITE_URL,
   jobTitle: JOB_TITLE,
+  worksFor: {
+    '@type': 'Organization',
+    name: 'The Walt Disney Company',
+  },
   alumniOf: {
     '@type': 'CollegeOrUniversity',
     name: 'National and Kapodistrian University of Athens',

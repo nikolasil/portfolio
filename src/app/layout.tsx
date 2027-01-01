@@ -4,7 +4,6 @@ import { AppRouterCacheProvider } from '@mui/material-nextjs/v16-appRouter';
 import Navbar from '@/components/navbar/NavBar';
 import StarDotsBackground from '@/components/StarDotsBackground';
 import WallPopup from '@/components/WallPopup';
-import HiringModal from '@/components/HiringModal';
 import { ThemeRegistry } from '@/lib/ThemeProvider';
 import {
   DEFAULT_TITLE,
@@ -44,7 +43,6 @@ export default function RootLayout({
           <ThemeRegistry>
             <Navbar />
             <StarDotsBackground />
-            <HiringModal />
             <main id="main" tabIndex={-1}>
               {children}
             </main>
